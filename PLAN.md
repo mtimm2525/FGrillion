@@ -90,7 +90,7 @@ Each phase ends with something runnable and a commit.
 - `CLAUDE.md`; `.gitattributes` for LF line endings.
 - GitHub Actions: lint, typecheck, test and build on every push; deploy `web/` to Pages on `main`.
 
-### Phase 1 — Cloudflare foundation
+### Phase 1 — Cloudflare foundation ✅
 - **You:** create a free Cloudflare account and an API token for deploys, and add the token as a GitHub secret. Claude doesn't handle credentials.
 - Swap Fastify for Hono on Workers; add a hello-world `GameRoom` Durable Object that counts WebSocket connections.
 - `wrangler dev` locally; route tests with Hono's `app.request()`; a WebSocket smoke script for the real Durable Object (the Workers Vitest pool doesn't support Vitest 5 yet); CI deploys the Worker on `main`.
