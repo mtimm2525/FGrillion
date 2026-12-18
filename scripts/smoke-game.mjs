@@ -88,7 +88,7 @@ for (let round = 1; ; round++) {
   const r = tv.view.results;
   console.log(`round ${round}: ${r.groups.map((g) => `${g.display}×${g.count}=${g.points}`).join(' | ')}`);
   if (round === 1) {
-    const taco = r.groups.find((g) => g.display.toLowerCase() === 'tacos');
+    const taco = r.groups.find((g) => g.display.toLowerCase().startsWith('taco'));
     if (!taco || taco.count < 2) fail('tacos/Taco should merge');
   }
   tv.send({ type: 'control', action: 'advance' });
