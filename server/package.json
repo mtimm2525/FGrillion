@@ -1,0 +1,15 @@
+{
+  "name": "@fgrillion/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
+  }
+}

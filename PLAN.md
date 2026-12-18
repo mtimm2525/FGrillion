@@ -93,11 +93,11 @@ content/  example.ts (committed dummy data) + fg.private.ts (gitignored real pro
 
 Each phase ends with something runnable and a commit.
 
-### Phase 0 — Tooling
-- pnpm workspaces (`web`, `server`, `shared`), TypeScript strict, ESLint + Prettier, Vitest.
+### Phase 0 — Tooling ✅
+- npm workspaces (`web`, `server`, `shared`), TypeScript strict, ESLint + Prettier, Vitest. (I switched from pnpm because it needs admin rights to install here, and npm comes with Node.)
 - `CLAUDE.md` with build/test commands and conventions; `.gitattributes` (`* text=auto eol=lf`) so Docker on Linux sees LF files.
 - GitHub Actions: test on every push; build `web/` and deploy to Pages on `main`.
-- **Done when:** `pnpm test` and `pnpm dev` run on an empty app, and the Pages URL shows it.
+- **Done when:** `npm test` and `npm run dev` run on an empty app, and the Pages URL shows it.
 
 ### Phase 1 — Content
 - Write the prompts (aim 7–10) — FG-specific, open-ended, with a wide spread of plausible answers. Bad prompt: "Who's the oldest?" (one answer). Good prompt: "Name something someone in the FG has broken."

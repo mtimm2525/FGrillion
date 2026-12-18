@@ -1,0 +1,38 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #141c3a;
+  color: #e9edf2;
+}
+main {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+  text-align: center;
+}
+h1 {
+  font-size: 3rem;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.25rem;
+}
+.tagline {
+  opacity: 0.8;
+}
+/* Pixel art: scale up by whole numbers and keep hard edges. */
+.strip {
+  width: 640px;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  margin: 2rem 0;
+}
+.status {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+.status-online {
+  color: #8fd16a;
+}
+.status-offline {
+  color: #ff8a7a;
+}

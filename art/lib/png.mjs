@@ -31,8 +31,10 @@ function chunk(type, data) {
  * @param {Record<string, string>} palette key -> 'rrggbb'
  */
 export function writePng(path, grid, palette, scale = 1) {
-  const h = grid.length, w = grid[0].length;
-  const W = w * scale, H = h * scale;
+  const h = grid.length,
+    w = grid[0].length;
+  const W = w * scale,
+    H = h * scale;
   const raw = Buffer.alloc(H * (1 + W * 3));
   let o = 0;
   for (let y = 0; y < H; y++) {
@@ -63,8 +65,14 @@ export function writePng(path, grid, palette, scale = 1) {
 
 /** Blank grid plus small drawing helpers shared by the layer scripts. */
 export function canvas(w, h, fill) {
-  const g = Array.from({ length: h }, (_, y) => Array.from({ length: w }, () => (typeof fill === 'function' ? fill(y) : fill)));
-  const set = (x, y, c) => { if (x >= 0 && x < w && y >= 0 && y < h) g[y][x] = c; };
-  const rect = (x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c); };
+  const g = Array.from({ length: h }, (_, y) =>
+    Array.from({ length: w }, () => (typeof fill === 'function' ? fill(y) : fill)),
+  );
+  const set = (x, y, c) => {
+    if (x >= 0 && x < w && y >= 0 && y < h) g[y][x] = c;
+  };
+  const rect = (x0, y0, x1, y1, c) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, c);
+  };
   return { g, set, rect, w, h };
 }
