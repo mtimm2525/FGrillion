@@ -40,9 +40,9 @@ describe('content upload', () => {
     const res = await handleContent(put(JSON.stringify(example)), deps);
     expect(res.status).toBe(200);
     const sha256 = await contentHash(Content.parse(example));
-    expect(await res.json()).toEqual({ ok: true, prompts: 3, sha256 });
+    expect(await res.json()).toEqual({ ok: true, prompts: 7, sha256 });
     const status = await (await handleContent(get(), deps)).text();
-    expect(JSON.parse(status)).toEqual({ loaded: true, prompts: 3, sha256, uploadedAt: 1_000 });
+    expect(JSON.parse(status)).toEqual({ loaded: true, prompts: 7, sha256, uploadedAt: 1_000 });
     expect(status).not.toContain('pizza');
   });
 

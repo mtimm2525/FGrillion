@@ -1,49 +1,51 @@
-import { useEffect, useState } from 'react';
 import { GAME_NAME } from '@fgrillion/shared';
-import { apiBase, connectRoom, fetchHealth } from './api.ts';
+import { apiBase } from './api.ts';
+import { useRoom } from './useRoom.ts';
+import { JoinScreen } from './JoinScreen.tsx';
+import { HostScreen } from './HostScreen.tsx';
+import { PlayerScreen } from './PlayerScreen.tsx';
 
-type Status = 'demo' | 'checking' | 'online' | 'offline';
+const room =
+  new URLSearchParams(window.location.search)
+    .get('room')
+    ?.toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .slice(0, 32) || 'fg';
 
 export function App() {
-  const [status, setStatus] = useState<Status>(apiBase === null ? 'demo' : 'checking');
-  const [connected, setConnected] = useState<number | null>(null);
+  if (apiBase === null) {
+    return (
+      <main className="center">
+        <h1>{GAME_NAME}</h1>
+        <p>Demo mode: no game server connected.</p>
+      </main>
+    );
+  }
+  return <Room />;
+}
 
-  useEffect(() => {
-    if (apiBase === null) return;
-    const ctrl = new AbortController();
-    fetchHealth(ctrl.signal)
-      .then((h) => setStatus(h?.ok ? 'online' : 'offline'))
-      .catch(() => {
-        if (!ctrl.signal.aborted) setStatus('offline');
-      });
-    return () => ctrl.abort();
-  }, []);
-
-  useEffect(() => {
-    if (status !== 'online') return;
-    return connectRoom('lobby', (msg) => {
-      if (msg.type === 'presence') setConnected(msg.connected);
-    });
-  }, [status]);
-
+function Room() {
+  const r = useRoom(room);
+  const banner = r.connection === 'reconnecting' && <div className="banner">Reconnecting...</div>;
+  if (!r.view) {
+    return (
+      <main className="center">
+        <h1>{GAME_NAME}</h1>
+        <p>Connecting...</p>
+      </main>
+    );
+  }
+  const you = r.view.you;
   return (
-    <main>
-      <h1>{GAME_NAME}</h1>
-      <p className="tagline">A lore dig through the FG. Rarer answers dig deeper.</p>
-      <img
-        className="strip"
-        src={`${import.meta.env.BASE_URL}l8-ring-of-fire.png`}
-        alt="Pixel art of a ring of burning school supplies in a backyard"
-        width={160}
-        height={40}
-      />
-      <p className={`status status-${status}`}>
-        {status === 'demo' && 'Demo mode: no game server connected yet.'}
-        {status === 'checking' && 'Checking the game server...'}
-        {status === 'online' &&
-          `Game server online. ${connected === null ? 'Joining the test room...' : `${connected} screen${connected === 1 ? '' : 's'} in the test room.`}`}
-        {status === 'offline' && 'Game server unreachable.'}
-      </p>
-    </main>
+    <>
+      {banner}
+      {you.role === 'host' ? (
+        <HostScreen room={room} {...r} view={r.view} />
+      ) : you.role === 'player' ? (
+        <PlayerScreen {...r} view={r.view} me={you} />
+      ) : (
+        <JoinScreen send={r.send} error={r.error?.message ?? null} />
+      )}
+    </>
   );
 }

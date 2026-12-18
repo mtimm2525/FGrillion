@@ -1,14 +1,40 @@
 import { z } from 'zod';
+import type { GameView } from './game.ts';
 
 /** Messages a phone or the TV sends to the game room. */
-export const ClientMessage = z.discriminatedUnion('type', [z.object({ type: z.literal('ping') })]);
+export const ClientMessage = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('ping') }),
+  /** Join with a name, or rejoin with the token from an earlier join. */
+  z.object({
+    type: z.literal('join'),
+    name: z.string().max(40).optional(),
+    token: z.string().max(64).optional(),
+  }),
+  /** Become the TV: the admin PIN, or the host token from an earlier login. */
+  z.object({
+    type: z.literal('host'),
+    pin: z.string().max(40).optional(),
+    hostToken: z.string().max(64).optional(),
+  }),
+  z.object({ type: z.literal('answer'), text: z.string().max(200) }),
+  z.object({
+    type: z.literal('control'),
+    action: z.enum(['advance', 'close', 'reset', 'kick']),
+    playerId: z.string().max(64).optional(),
+  }),
+]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 
-/** Messages the game room sends to every connected screen. */
+/** Messages the game room sends. `state` is the only one that changes the screen. */
 export const ServerMessage = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('presence'), connected: z.number().int().nonnegative() }),
+  z.object({
+    type: z.literal('state'),
+    view: z.custom<GameView>((v) => typeof v === 'object' && v !== null),
+  }),
+  z.object({ type: z.literal('hosted'), hostToken: z.string() }),
   z.object({ type: z.literal('pong') }),
-  z.object({ type: z.literal('error'), message: z.string() }),
+  /** `code` is machine-readable for errors the client reacts to (e.g. 'unknown-token'). */
+  z.object({ type: z.literal('error'), message: z.string(), code: z.string().optional() }),
 ]);
 export type ServerMessage = z.infer<typeof ServerMessage>;
 

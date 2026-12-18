@@ -33,6 +33,12 @@ export function createApp() {
     if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket') {
       return c.json({ error: 'expected a WebSocket upgrade' }, 426);
     }
+    // Browsers send Origin on WebSockets but CORS doesn't apply, so check it here.
+    // No Origin means a non-browser client (scripts, tests), which is fine.
+    const origin = c.req.header('Origin');
+    if (origin && !c.env.ALLOWED_ORIGINS.split(',').includes(origin)) {
+      return c.json({ error: 'origin not allowed' }, 403);
+    }
     return room(c, name).fetch(c.req.raw);
   });
 

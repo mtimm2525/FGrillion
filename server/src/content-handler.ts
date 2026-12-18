@@ -15,7 +15,7 @@ export interface ContentDeps {
 
 export const MAX_CONTENT_BYTES = 256 * 1024;
 
-interface StoredContent {
+export interface StoredContent {
   content: Content;
   sha256: string;
   uploadedAt: number;

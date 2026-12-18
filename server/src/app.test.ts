@@ -56,4 +56,13 @@ describe('worker routes', () => {
     expect((await app.request('/api/rooms/BAD!/content', {}, env)).status).toBe(400);
     expect(roomFetch).toHaveBeenCalledTimes(2);
   });
+
+  it('rejects WebSockets from other websites', async () => {
+    const { env, roomFetch } = fakeEnv();
+    const ws = (origin: string) => ({ headers: { Upgrade: 'websocket', Origin: origin } });
+    const app = createApp();
+    expect((await app.request('/api/rooms/fg/ws', ws('https://evil.example'), env)).status).toBe(403);
+    expect((await app.request('/api/rooms/fg/ws', ws('https://mtimm2525.github.io'), env)).status).toBe(200);
+    expect(roomFetch).toHaveBeenCalledOnce();
+  });
 });

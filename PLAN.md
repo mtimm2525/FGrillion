@@ -102,12 +102,12 @@ Each phase ends with something runnable and a commit.
 - An upload script plus an admin endpoint. The room keeps only the validated content and its hash; `GET /api/rooms/:room/content` publicly shows the prompt count and hash (never the prompts), so anyone can check the commitment. Five wrong PINs lock uploads for 10 minutes.
 - **Done when:** the private file validates and uploads to a local room.
 
-### Phase 3 — Scoring engine
+### Phase 3 — Scoring engine ✅
 - `normalize()`: case, whitespace, punctuation, articles, simple plurals.
 - Aliases → frequency → points → overrides → per-player totals → ranking with ties.
 - **Done when:** table-driven tests cover normalization, aliases, overrides, blanks, ties and N = 1.
 
-### Phase 4 — Game room
+### Phase 4 — Game room ✅
 - Durable Object state machine, server-side timer via alarms, join/rejoin with tokens, admin PIN check, broadcasts.
 - **Done when:** a scripted 12-bot game runs end to end against `wrangler dev` in a test.
 
@@ -117,11 +117,11 @@ Each phase ends with something runnable and a commit.
 - A `<DigWorld>` React component: world image + diggers + camera, on a canvas or CSS transforms with integer scaling.
 - **Done when:** demo mode on Pages shows bots digging down the full world.
 
-### Phase 6 — Phone view
+### Phase 6 — Phone view (basic version ✅; dig animation comes with Phase 5)
 - Join with name → wait → prompt + timer + answer box → own dig animation → next round. Rejoin on refresh.
 - **Done when:** you can play a full game on your phone against the deployed room.
 
-### Phase 7 — TV / admin view
+### Phase 7 — TV / admin view (basic version ✅: name `admin` + PIN, QR lobby, controls, results, scoreboard)
 - Admin login (name + PIN), lobby with join link/QR code, Start/Next controls, answered-or-not indicators, side-by-side digs with the camera rule, answer breakdown, final leaderboard.
 - **Done when:** a full game runs with the TV on one device and 3+ phones.
 

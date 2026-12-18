@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rarityPoints } from './scoring.ts';
+import { normalize, rarityPoints, scoreRound } from './scoring.ts';
 
 describe('rarityPoints', () => {
   it.each([
@@ -25,5 +25,76 @@ describe('rarityPoints', () => {
     [5.5, 2],
   ])('rejects total=%s count=%s', (total, count) => {
     expect(() => rarityPoints(total, count)).toThrow(RangeError);
+  });
+});
+
+describe('normalize', () => {
+  it.each([
+    ['Pepperoni', 'pepperoni'],
+    ['  PEPPERONI!! ', 'pepperoni'],
+    ['The Grill', 'grill'],
+    ['a', 'a'],
+    ["Nick's car", 'nicks car'],
+    ['Nick’s cars', 'nicks car'],
+    ['Crème brûlée', 'creme brulee'],
+    ['mac & cheese', 'mac and cheese'],
+    ['glass', 'glass'],
+    ['bus', 'bus'],
+    ['tacos', 'taco'],
+    ['!!!', ''],
+    ['', ''],
+  ])('%j -> %j', (raw, expected) => {
+    expect(normalize(raw)).toBe(expected);
+  });
+});
+
+describe('scoreRound', () => {
+  const plain = { aliases: [], overrides: [], multiplier: 1 };
+  const ids = ['a', 'b', 'c', 'd'];
+  const answers = (...texts: string[]) => texts.map((text, i) => ({ playerId: ids[i] ?? `p${i}`, text }));
+
+  it('scores by rarity among non-blank answers, most common first', () => {
+    const r = scoreRound(plain, answers('Taco', 'tacos', 'Pizza', ''), ids);
+    expect(r.groups.map((g) => [g.display, g.playerIds.length, g.points])).toEqual([
+      ['Taco', 2, 58],
+      ['Pizza', 1, 158],
+    ]);
+    expect(r.points).toEqual({ a: 58, b: 58, c: 158, d: 0 });
+  });
+
+  it('merges alias groups and shows the first alias', () => {
+    const p = { ...plain, aliases: [['The Civic', "Nick's car"]] };
+    const r = scoreRound(p, answers('nicks car', 'civic', 'boat'), ids);
+    expect(r.groups[0]).toMatchObject({ display: 'The Civic', playerIds: ['a', 'b'] });
+  });
+
+  it.each([
+    [{ kind: 'fixed', answer: 'taco', points: 300 } as const, 300],
+    [{ kind: 'bonus', answer: 'taco', points: 50 } as const, 108],
+    [{ kind: 'bonus', answer: 'taco', points: -500 } as const, 0],
+    [{ kind: 'multiplier', answer: 'taco', factor: 2 } as const, 116],
+    [{ kind: 'invalid', answer: 'taco' } as const, 0],
+  ])('applies override %j', (override, expected) => {
+    const r = scoreRound({ ...plain, overrides: [override] }, answers('Tacos', 'taco', 'pizza'), ids);
+    expect(r.points.a).toBe(expected);
+    expect(r.groups[0]?.override).toBe(override.kind);
+  });
+
+  it('resolves overrides through aliases', () => {
+    const p = {
+      ...plain,
+      aliases: [['Civic', 'nicks car']],
+      overrides: [{ kind: 'invalid' as const, answer: 'civic' }],
+    };
+    expect(scoreRound(p, answers("Nick's car", 'boat'), ids).points.a).toBe(0);
+  });
+
+  it('applies the prompt multiplier last', () => {
+    const r = scoreRound({ ...plain, multiplier: 2 }, answers('x', 'y'), ids);
+    expect(r.points.a).toBe(200);
+  });
+
+  it('handles a round where nobody answered', () => {
+    expect(scoreRound(plain, [], ids)).toEqual({ groups: [], points: { a: 0, b: 0, c: 0, d: 0 } });
   });
 });

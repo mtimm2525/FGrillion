@@ -11,7 +11,7 @@ A one-night, friend-group ("FG") rare-answer trivia game, played in person: the 
 
 ## Commands (npm workspaces, Node 22)
 - `npm run dev`: `wrangler dev` on :8787 and Vite on :5173 (proxies `/api`, WebSockets included). Vite binds `localhost`, so use `localhost`, not 127.0.0.1.
-- `node scripts/smoke-room.mjs [url]`: end-to-end WebSocket check against a running Worker (local or deployed).
+- `node scripts/smoke-game.mjs [url] [--bots N]`: a host and bots play a full game in a throwaway room against a running Worker (local or deployed; PIN from `FG_ADMIN_PIN`, default the local dev PIN).
 - The Durable Object isn't unit-tested in the Workers runtime: `@cloudflare/vitest-pool-workers` needs Vitest 4 and this repo uses Vitest 5. Keep room logic in pure TS (tested with Vitest), and use the smoke script for the real thing.
 - `npm run content:check [-- --show] [file]`: validate content (default `content/fg.private.ts`) and print the sha256 commitment. `npm run content:upload -- [--url U] [--room R]` uploads it with the admin PIN (asked for without echo, or `FG_ADMIN_PIN`). Local `wrangler dev` reads the PIN from `server/.dev.vars` (copy `.dev.vars.example`).
 - `npm test`: Vitest across all packages. `npm run test:watch` while working.
@@ -20,7 +20,7 @@ A one-night, friend-group ("FG") rare-answer trivia game, played in person: the 
 
 ## Conventions
 - TypeScript strict, with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. Relative imports include the `.ts` extension.
-- Keep scoring and game logic in `shared/` as pure functions with table-driven tests.
+- Keep scoring and game logic in `shared/` as pure functions with table-driven tests. `shared/src/game.ts` is the game state machine; `GameRoom` only persists state, checks roles, runs the timer alarm and broadcasts `viewFor()` per socket. Anything a screen sees goes through `viewFor()`.
 - The repo is public: nothing spoilable (prompts, answers, overrides, depth tuning) goes in git or in the web bundle. Content reaches the game room only through the PIN-protected upload; the admin PIN is a Cloudflare secret.
 - All art and characters are original. Real games, brands and characters show up only as our own nods, never as copies.
 - Pixel art scales by whole numbers with `image-rendering: pixelated`.

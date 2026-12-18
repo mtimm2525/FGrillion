@@ -1,3 +1,5 @@
+import type { Override, Prompt } from './content.ts';
+
 /**
  * Points for one answer: the surprisal of the answer among everyone who
  * answered the prompt, scaled to whole points.
@@ -16,4 +18,103 @@ export function rarityPoints(total: number, count: number): number {
     throw new RangeError(`need 1 <= count <= total, got count=${count}, total=${total}`);
   }
   return Math.round(100 * Math.log2(total / count));
+}
+
+/**
+ * Canonical form of an answer, used to decide which answers count as the same:
+ * accents and case dropped, punctuation and apostrophes removed, a leading
+ * "the/a/an" dropped, and a simple plural "s" removed from the last word.
+ * Returns "" for answers with nothing left (treated as blank).
+ */
+export function normalize(raw: string): string {
+  let s = raw
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/['\u2019]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  s = s.replace(/^(the|a|an) (?=.)/, '');
+  const words = s.split(' ');
+  const last = words.at(-1);
+  if (last && last.length > 3 && last.endsWith('s') && !last.endsWith('ss')) {
+    words[words.length - 1] = last.slice(0, -1);
+  }
+  return words.join(' ');
+}
+
+export interface RoundAnswer {
+  playerId: string;
+  text: string;
+}
+
+export interface AnswerGroup {
+  /** How the answer is shown: the alias group's first entry, or the first spelling submitted. */
+  display: string;
+  playerIds: string[];
+  /** Rarity points before overrides and the prompt multiplier. */
+  basePoints: number;
+  /** Points each player in the group earns. */
+  points: number;
+  override: Override['kind'] | null;
+}
+
+export interface RoundScore {
+  /** Most common first. */
+  groups: AnswerGroup[];
+  /** Points per player id; everyone in `playerIds` is present (0 if blank). */
+  points: Record<string, number>;
+}
+
+type ScoringPrompt = Pick<Prompt, 'aliases' | 'overrides' | 'multiplier'>;
+
+/**
+ * Score one round. Players who left the answer blank (or typed only punctuation)
+ * get 0 and don't count toward N, so they don't make anyone else's answer rarer.
+ */
+export function scoreRound(prompt: ScoringPrompt, answers: RoundAnswer[], playerIds: string[]): RoundScore {
+  const aliasOf = new Map<string, string>();
+  const aliasDisplay = new Map<string, string>();
+  prompt.aliases.forEach((group, i) => {
+    const key = `alias:${i}`;
+    aliasDisplay.set(key, group[0] ?? '');
+    for (const a of group) aliasOf.set(normalize(a), key);
+  });
+  const keyOf = (text: string) => {
+    const n = normalize(text);
+    return n === '' ? null : (aliasOf.get(n) ?? `answer:${n}`);
+  };
+
+  const overrides = new Map<string, Override>();
+  for (const o of prompt.overrides) {
+    const key = keyOf(o.answer);
+    if (key) overrides.set(key, o);
+  }
+
+  const groups = new Map<string, { display: string; playerIds: string[] }>();
+  for (const { playerId, text } of answers) {
+    const key = keyOf(text);
+    if (!key) continue;
+    const g = groups.get(key) ?? { display: aliasDisplay.get(key) ?? text.trim(), playerIds: [] };
+    g.playerIds.push(playerId);
+    groups.set(key, g);
+  }
+
+  const total = [...groups.values()].reduce((n, g) => n + g.playerIds.length, 0);
+  const points: Record<string, number> = Object.fromEntries(playerIds.map((id) => [id, 0]));
+  const scored: AnswerGroup[] = [...groups.entries()].map(([key, g]) => {
+    const basePoints = rarityPoints(total, g.playerIds.length);
+    const o = overrides.get(key);
+    let p = basePoints;
+    if (o?.kind === 'fixed') p = o.points;
+    else if (o?.kind === 'bonus') p = basePoints + o.points;
+    else if (o?.kind === 'multiplier') p = basePoints * o.factor;
+    else if (o?.kind === 'invalid') p = 0;
+    p = Math.max(0, Math.round(p * prompt.multiplier));
+    for (const id of g.playerIds) points[id] = p;
+    return { display: g.display, playerIds: g.playerIds, basePoints, points: p, override: o?.kind ?? null };
+  });
+  scored.sort((a, b) => b.playerIds.length - a.playerIds.length || a.display.localeCompare(b.display));
+  return { groups: scored, points };
 }
