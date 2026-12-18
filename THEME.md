@@ -11,7 +11,7 @@ a meaning (what it is to the FG), visual motifs, a 4–6 color sub-palette, a pi
 
 | # | Layer | Meaning | Motifs / palette | Status |
 |---|---|---|---|---|
-| 1 | Terravalley discord server | The surface: the server everyone uses, home base for gaming (Minecraft, League), with the York Lane Inter and Fishermen voice channels at its heart | Night-sky pixel treeline with a big translucent TV floating over it (our own art, inspired by the server icon, not Terraria sprites); speaker icons for the two VCs; a grass block and a sword for Minecraft/League. Palette: night navy, dusk blue, deep pine, leaf green, grass green, TV pale cyan. Caption: **"Can we get a scrim?"** | Draft strip in Figma |
+| 1 | Terravalley discord server | The surface: the server everyone uses, home base for gaming (Minecraft, League), with the York Lane Inter and Fishermen voice channels at its heart | Night-sky pixel treeline with a big translucent TV floating over it (our own art, inspired by the server icon, not Terraria sprites); buried in the dirt: a grass block (Minecraft), a sword (League), a padlock (Deadlock) and a speaker (the VCs). Palette: night navy, dusk blue, deep pine, leaf green, grass green, TV pale cyan. Caption: **"Can we get a scrim?"** | Draft strip in Figma |
 | 2 | Potluck | _TBD_ | _TBD_ | Not started |
 | 3 | Foodsgiving | _TBD_ | _TBD_ | Not started |
 | 4 | Nilsson's backyard | _TBD_ | _TBD_ | Not started |
