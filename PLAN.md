@@ -1,93 +1,85 @@
 # FGrillion — Build Plan
 
-A one-night, FG-only rare-answer trivia game. Everyone answers FG prompts on their own device ahead of (or at the start of) the night; answers are scored by how rare they are among the group, plus hand-tuned values from the host; scores are revealed together at the end as a show.
+A one-night, FG-only rare-answer trivia game, **played in person**. Everyone is in the same room: the TV shows every player digging side by side, and each phone shows that player's own dig. Each round, everyone gets an FG prompt and 25 seconds to answer. The rarer your answer among the group, the deeper you dig through 8 layers of FG lore (see [THEME.md](THEME.md)).
 
-## Decisions so far
+## Decisions
 
 | Decision | Choice | Why |
 |---|---|---|
-| Play setup | Remote, own devices | Friends join from anywhere via a link |
-| Scoring source | Group frequencies (from everyone's submissions) + host overrides | Real data drives most points; host adds inside-joke bonuses / corrections |
-| Group size | 9–15 | Big enough that frequency scoring is meaningful |
-| Stack | TypeScript + React (Vite), small Node server, SQLite | Industry-transferable; one deployable unit |
-| Design | Original pixel art, built in Figma, themed on the FG | Pixel look the group likes; Figma's grid makes it manageable for a non-artist |
-| Hosting (API) | Homelab: Linux + Docker, public IP, reached over SSH | Free, full control, SQLite persistence is just a local file |
-| Hosting (web) | GitHub Pages, auto-deployed from `main` | Live preview of progress from day one, free on a public repo |
-| Repo | Public on GitHub | Required for free Pages; see "Secrets" below |
-| Host plays? | Yes | Handled by the fairness protocol below |
-
-## Secrets: nothing spoilable in the repo or the bundle
-
-The repo and everything Pages serves are public, and friends can read the JS bundle.
-
-- Real prompts, aliases and overrides live in `content/fg.private.ts` — **gitignored**, copied to the homelab by hand (scp). The repo carries `content/example.ts` with dummy data so builds and tests work.
-- The front end never contains content. It fetches one prompt at a time from the API after the player joins; the override list never leaves the server.
-- `/api/results` returns 403 until the host flips "revealed".
-
-## Fairness protocol (host also plays)
-
-1. You submit your own answers **before** writing any overrides; the server locks your submission like anyone else's.
-2. After all submissions lock, write the overrides, then post `sha256(fg.private.ts)` in the group chat **before** the reveal — a hash commitment.
-3. After the reveal, share the file; anyone can re-hash it to check you didn't tweak scoring mid-show.
-
-This doesn't erase your edge (you saw everyone's answers while reviewing), so keep overrides to inside-joke bonuses and corrections, and let the group veto any that favor you.
+| Play setup | In person: a TV (admin view) plus everyone's phone | Shared screen for the show; phones for private answers and your own dig |
+| Flow | Live rounds: the admin starts each prompt, 25 s to answer, the round closes, everyone digs | Jackbox-style energy; the dig *is* the reveal |
+| Joining | Open the link, type your name | No accounts; a token in `localStorage` lets a refresh rejoin you |
+| Admin | Joining with the admin name asks for a PIN, which is checked against a Cloudflare secret | The repo is public, so the name alone can't be the password |
+| Scoring | Rarity among the room + hardcoded aliases and overrides | Real frequencies drive most points; inside jokes get set values |
+| Group size | 9–15 | Enough for frequency scoring to mean something |
+| Stack | TypeScript everywhere: React (Vite) front end, Hono on Cloudflare Workers, one Durable Object per game | Free, always on, HTTPS built in, WebSockets for live updates, no homelab |
+| Hosting | Front end on GitHub Pages; API and game room on Cloudflare | Both deploy from CI on push to `main` |
+| Art | Original pixel art: 8 layer strips stacked into one tall dig world | Already drawn (THEME.md); rendered from `art/` scripts |
+| Repo | Public on GitHub | Free Pages; see "Secrets" |
+| Admin plays? | Yes | See "Fairness" |
 
 ## Game flow
 
-1. **Submit phase** (async, any time before the night): player opens link → enters name + room code → answers N prompts, ~25 s each → "You're done, see you at the reveal."
-2. **Review phase** (host only): submissions locked; host reviews unmatched answers, merges aliases ("Tim's car" = "the civic"), marks invalid ones, sets overrides.
-3. **Reveal phase** (live, on a call): host steps through each prompt — answer distribution from most common to rarest, who said what, points awarded — then the final depth leaderboard.
+1. **Lobby.** The TV shows the join link/QR code and everyone who's in. Players open the link and type their names. The admin types the admin name plus PIN on the TV device.
+2. **Round** (repeat for each prompt):
+   1. The admin taps **Start**. The prompt appears on phones and on the TV, with a 25 s timer run by the server.
+   2. Players type an answer and submit. The TV shows who has answered, not what they answered.
+   3. The round closes when time runs out or everyone has answered.
+   4. **Scoring:** the server normalizes answers, applies the hardcoded aliases, counts frequencies and applies overrides.
+   5. **Dig:** every digger drops by their points for the round. The TV animates all of them at once; each phone animates its owner. The TV then shows the answer breakdown (common → rare, with names).
+3. **Final.** The last dig, then a leaderboard from shallowest to deepest. Whoever reaches the Ring of Fire gets a moment.
+
+Optional between rounds (stretch): the admin gets 20 seconds to merge two spellings the aliases missed before points lock.
+
+## The dig view
+
+- **The world:** the 8 layer strips (160×40 px each) stacked top to bottom into a 160×320 px world, with a few rows of dirt between layers for digging through. It's scaled by a whole number to fill the screen width (`image-rendering: pixelated`). Entering a new layer shows its name and caption.
+- **Diggers:** a small original pixel digger per player, each in a different color, with a name tag. Points convert to depth in pixels: `depth = points × k`. `k` is set at game start from the player and prompt counts, so a strong player can realistically reach the Ring of Fire (the tuning lives in the private content file).
+- **Phone:** one full-width column. The camera follows you and shows your depth, rank and current layer.
+- **TV:** one column per player, side by side. **Camera rule:** if every digger fits on screen, frame them all. Once the spread is too large, follow the deepest group (the leader plus anyone close behind). Players who fall off the top get pinned name tags showing their depth. The camera eases, never jumps.
+- All art and animation are our own. The rare-answer descent is the genre; nothing is copied from Krillion's look.
 
 ## Scoring model
 
-For a prompt answered by `N` players, an answer given by `c` of them (after normalization + alias merging):
+For a prompt answered by `N` players, an answer given by `c` of them (after normalization and alias merging):
 
 ```
 points = round(100 · log2(N / c))
 ```
 
-- Surprisal (−log p) is additive across prompts → total = "depth".
-- With N = 12: unique answer ≈ 358, half the group ≈ 100, everyone ≈ 0.
-- Invalid / blank → 0.
-
-Host overrides (hardcoded in a content file, applied after frequency scoring):
-
-- `fixed`: answer is worth exactly X (inside jokes, "the correct answer").
-- `bonus` / `multiplier`: on top of frequency score.
-- `invalid`: forced to 0 even if unique.
-- Optional per-prompt multiplier (e.g. final prompt worth 2×).
-
-The scoring engine is a **pure function** `(content, submissions) → results` with no I/O, so it's fully unit-testable and re-runnable whenever the host edits overrides.
+- Surprisal (−log p) adds up across prompts, so the running total works as a depth. With N = 12, a unique answer ≈ 358, an answer half the room gave ≈ 100, an answer everyone gave = 0.
+- A blank, invalid or timed-out answer scores 0.
+- **Overrides** (hardcoded in the content file, applied after frequency scoring): `fixed` (worth exactly X), `bonus`, `multiplier`, `invalid` (forced to 0), plus an optional per-prompt multiplier.
+- The engine is a **pure function** `(content, answers) → results` in `shared/`, fully unit-tested.
 
 ## Architecture
 
 ```
-web/      Vite + React + TS   (player app, host console, reveal screen)
-server/   Node + TS (Fastify or Hono), SQLite (better-sqlite3 / Drizzle)
-shared/   types, zod schemas, scoring engine (used by server + tests)
-content/  example.ts (committed dummy data) + fg.private.ts (gitignored real prompts, aliases, overrides)
+web/      Vite + React + TS: phone view, TV/admin view, dig renderer (GitHub Pages)
+server/   Hono on Cloudflare Workers + the GameRoom Durable Object (WebSockets, SQLite storage)
+shared/   types, zod schemas, message protocol, scoring engine
+content/  example.ts (committed dummy data) + fg.private.ts (gitignored real content)
+art/      layer strips and digger sprites as code → PNGs for web/public
 ```
 
-- **Web** (`web/`) is a static build deployed to GitHub Pages by a GitHub Actions workflow on every push to `main`. It reads the API location from `VITE_API_URL`; when that's unset it runs in **demo mode** against mock data, so the Pages site always shows something playable.
-- **API** (`server/`) is one Docker image run on the homelab. It must be HTTPS (a Pages site can't call a plain-HTTP API: mixed content) and must allow the Pages origin via CORS.
-- Pages details: Vite `base: "/FGrillion/"`, and hash routing (or a copied `404.html`) because Pages has no SPA fallback.
-- **Fallback** if the homelab isn't back in time: run the same container on a free container host, or swap the data layer for a hosted Postgres. Decide by the date set for Phase 8.
-- **No accounts.** Join with display name + room code; server returns a player token stored in `localStorage` so a refresh resumes where you left off.
-- **Host auth:** a secret in an env var, sent as a header to `/host/*` routes. Fine for friends; not real security.
-- **Timer:** server records when each prompt was served; answers arriving well past 25 s (+ grace) are flagged, not rejected — the host decides.
-- **Reveal sync:** v1 = host screen-shares the reveal page on the call (no realtime code). Stretch = Server-Sent Events so each player's device follows along and highlights their own answer.
+- **GameRoom Durable Object:** one instance per game and the single source of truth. It holds players, the current round, answers and scores in its built-in SQLite, runs the round timer with alarms, and broadcasts state to every connected WebSocket (phones + TV). A refresh reconnects and gets the current state.
+- **Protocol:** typed JSON messages, validated with zod on both ends. Client → server: `join`, `answer`, `admin:start`, `admin:next`. Server → client: `state` snapshots plus `round:results`. One state machine: `lobby → prompt → scoring → dig → … → final`.
+- **Hono Worker:** HTTP routes (`/api/health`, `/api/rooms/:id/ws` upgrade, admin content upload) in front of the Durable Object.
+- **Web:** gets the API URL from `VITE_API_URL` at build time. Without it, the site runs in **demo mode**: a fake room with bots, so the Pages site always shows the dig.
+- **Local dev:** `wrangler dev` runs the Worker and Durable Object locally; Vite proxies `/api` to it. Tests use Cloudflare's Vitest integration to run the Durable Object in the real Workers runtime.
 
-### API sketch
+## Secrets: nothing spoilable in the repo or the bundle
 
-| Route | Who | Purpose |
-|---|---|---|
-| `POST /api/join` | player | name + room code → player token |
-| `GET /api/prompt/next` | player | next unanswered prompt, starts its timer |
-| `POST /api/answer` | player | submit answer for current prompt |
-| `GET /host/submissions` | host | all raw answers, grouped by normalized form |
-| `POST /host/lock` | host | close submissions |
-| `GET /host/results` | host | run scoring engine, return full results |
-| `GET /api/results` | anyone | results, only after host flips "revealed" |
+- Real prompts, aliases, overrides and depth tuning live in `content/fg.private.ts`, which is **gitignored**. Before the night, a local script validates the file and uploads it to the game room through an admin endpoint (PIN required). It's stored only in the Durable Object, so CI can deploy code without ever seeing content.
+- The admin PIN is a Cloudflare secret (`wrangler secret put ADMIN_PIN`), never in git.
+- Phones receive a prompt only when its round starts, and the overrides never leave the server.
+
+## Fairness (admin also plays)
+
+You write the overrides before the game, so you know the bonus answers. To keep it fun:
+1. Keep overrides to inside jokes and corrections, and let the group veto any that favor you.
+2. Before the first round, post `sha256(fg.private.ts)` in the group chat as a commitment; share the file afterward so anyone can verify nothing changed mid-game.
+3. Optionally, have a friend write the overrides for prompts you care about.
 
 ## Phases
 
@@ -95,68 +87,56 @@ Each phase ends with something runnable and a commit.
 
 ### Phase 0 — Tooling ✅
 - npm workspaces (`web`, `server`, `shared`), TypeScript strict, ESLint + Prettier, Vitest. (I switched from pnpm because it needs admin rights to install here, and npm comes with Node.)
-- `CLAUDE.md` with build/test commands and conventions; `.gitattributes` (`* text=auto eol=lf`) so Docker on Linux sees LF files.
-- GitHub Actions: test on every push; build `web/` and deploy to Pages on `main`.
-- **Done when:** `npm test` and `npm run dev` run on an empty app, and the Pages URL shows it.
+- `CLAUDE.md`; `.gitattributes` for LF line endings.
+- GitHub Actions: lint, typecheck, test and build on every push; deploy `web/` to Pages on `main`.
 
-### Phase 1 — Content
-- Write the prompts (aim 7–10) — FG-specific, open-ended, with a wide spread of plausible answers. Bad prompt: "Who's the oldest?" (one answer). Good prompt: "Name something someone in the FG has broken."
-- Define the content schema in `shared/` with zod: prompt text, time limit, multiplier, alias groups, overrides.
-- **Done when:** content file validates and a test prints all prompts.
+### Phase 1 — Cloudflare foundation
+- **You:** create a free Cloudflare account and an API token for deploys, and add the token as a GitHub secret. Claude doesn't handle credentials.
+- Swap Fastify for Hono on Workers; add a hello-world `GameRoom` Durable Object that counts WebSocket connections.
+- `wrangler dev` locally; Vitest with the Workers pool; CI deploys the Worker on `main`.
+- **Done when:** the Pages site connects to the deployed Worker and shows "server online."
 
-### Phase 2 — Design (Figma, pixel art)
-Original art in the pixel genre, themed on the FG — not copies of Krillion's sprites, palette or layout.
-- **Theme brief first:** see [THEME.md](THEME.md): an FG lore dig through 8 layers, each defined with the user before its art is made; plus the FG roster for avatars.
-- **Pixel workflow in Figma:** fixed canvases (e.g. 32×32 avatars, 16×16 icons) with a 1 px layout grid, pixel snapping on, and a locked 16–24 color palette saved as Figma color styles. Claude can generate starting sprites as pixel grids through the Figma connector; you refine them by hand.
-- **Assets:** one avatar per friend (plus a reaction pose), depth/progress tier markers, FG logo wordmark, UI frame pieces (buttons, panels, timer).
-- **Type:** an open-license pixel font for headings, a readable font for answers.
-- **Screens:** Join · Prompt + timer · Waiting/done · Host review · Reveal (per prompt) · Leaderboard, at phone and desktop widths.
-- **Export:** PNG at 1×, scaled in CSS with `image-rendering: pixelated` (integer scales only, so pixels stay crisp).
-- Can run in parallel with Phases 3–4.
-- **Done when:** every friend has an avatar and every screen exists at both widths.
+### Phase 2 — Content
+- Write the prompts (aim for 7–10): FG-specific and open-ended, with a wide spread of plausible answers. Bad prompt: "Who's the oldest?" (one answer). Good prompt: "Name something someone in the FG has broken."
+- Content schema in `shared/` (zod): prompts, time limit, multipliers, alias groups, overrides, depth tuning.
+- An upload script plus an admin endpoint.
+- **Done when:** the private file validates and uploads to a local room.
 
-### Phase 3 — Scoring engine (the core)
+### Phase 3 — Scoring engine
 - `normalize()`: case, whitespace, punctuation, articles, simple plurals.
-- Alias resolution from content + host-review merges.
-- Frequency count → points → overrides → per-player totals → ranking with ties.
-- Fuzzy-match *suggestions* (Levenshtein / Jaro-Winkler) for the host review screen — suggestions only, never auto-merge (this is Krillion's autocorrect exploit).
-- **Done when:** table-driven tests cover normalization, alias merging, overrides, blanks, ties, N=1 edge case.
+- Aliases → frequency → points → overrides → per-player totals → ranking with ties.
+- **Done when:** table-driven tests cover normalization, aliases, overrides, blanks, ties and N = 1.
 
-### Phase 4 — Server + data
-- SQLite schema: `players`, `answers(player_id, prompt_id, raw, served_at, answered_at)`, `merges`, `game_state`.
-- Routes from the API sketch, zod-validated, with integration tests.
-- **Done when:** a scripted fake game (12 bots) runs end-to-end through the API.
+### Phase 4 — Game room
+- Durable Object state machine, server-side timer via alarms, join/rejoin with tokens, admin PIN check, broadcasts.
+- **Done when:** a scripted 12-bot game runs end to end against `wrangler dev` in a test.
 
-### Phase 5 — Player app
-- Join → prompt loop with countdown → done screen. Resume on refresh. Phone-first layout from Figma.
-- **Done when:** you can play all prompts on your phone against the local server.
+### Phase 5 — Art pipeline + dig renderer
+- Port layers 1–7 into `art/layers/` scripts (layer 8 is done); add dirt between layers; render the full world PNG.
+- Original digger sprite with color variants and a dig animation (a few frames).
+- A `<DigWorld>` React component: world image + diggers + camera, on a canvas or CSS transforms with integer scaling.
+- **Done when:** demo mode on Pages shows bots digging down the full world.
 
-### Phase 6 — Host console
-- Submission tracker (who's finished), review queue (unmatched answers + fuzzy suggestions → merge / invalidate), lock button, results preview.
-- **Done when:** you can clean up the bot game's messy answers and see scores update.
+### Phase 6 — Phone view
+- Join with name → wait → prompt + timer + answer box → own dig animation → next round. Rejoin on refresh.
+- **Done when:** you can play a full game on your phone against the deployed room.
 
-### Phase 7 — Reveal show
-- Per prompt: distribution bars revealed common → rare, names attached, points animate in; depth meter descends.
-- Final leaderboard with dramatic last-place-to-first reveal.
-- Stretch: SSE sync to player devices.
-- **Done when:** a full reveal runs smoothly screen-shared.
+### Phase 7 — TV / admin view
+- Admin login (name + PIN), lobby with join link/QR code, Start/Next controls, answered-or-not indicators, side-by-side digs with the camera rule, answer breakdown, final leaderboard.
+- **Done when:** a full game runs with the TV on one device and 3+ phones.
 
-### Phase 8 — Deploy (homelab) + dry run
-- Claude can drive this over SSH once the homelab is back (you add the key/host; Claude never handles passwords).
-- Multi-stage `Dockerfile` → one image; `docker compose` on the homelab with SQLite on a bind-mounted volume.
-- Reverse proxy (Caddy recommended: automatic HTTPS) in front; expose only 443 (+80 for the ACME challenge). Players need HTTPS — browsers restrict features on plain HTTP and the host secret travels in a header.
-- A domain or subdomain pointed at the public IP makes TLS trivial. Alternative: Cloudflare Tunnel, which needs no open ports and hides your home IP.
-- Isolate it: own VM/LXC or container network, non-root user in the container, nothing else on the box exposed. Basic rate limit on `/api/join` and `/api/answer`.
-- Set host secret via env, back up the SQLite file before the night, tear down or firewall off after.
-- Dry run with 2–3 friends who won't spoil prompts (or bots + yourself).
-- **Done when:** real-device test from outside your network passes.
+### Phase 8 — Polish + dry run
+- Layer-entry banners with captions, a Ring of Fire moment, sounds (optional), reconnect handling, rate limits.
+- Dry run with 2–3 people who won't spoil the prompts (or bots plus yourself).
+- **Done when:** a dry run on real phones, over mobile data and Wi-Fi, passes.
 
 ### Phase 9 — Game night
-- Runbook: send link + deadline → monitor submissions → lock → review (budget 20–30 min) → reveal on call.
+- Runbook: upload content → post the commitment hash → TV on → everyone joins → play → share the content file.
 
 ## Risks / open questions
 
-- **Content is the real risk, not code.** Prompts that funnel everyone to one answer make dull scores. Test prompts on someone outside the FG.
-- **Alias review is manual work** — 12 players × 8 prompts ≈ 100 answers. The review UI is worth polishing.
-- **Game-night date** — sets how much stretch scope is realistic.
-- Homelab exposure: domain vs. Cloudflare Tunnel (homelab is Linux + Docker, back later).
+- **Content is the real risk, not code.** Prompts that funnel everyone to one answer make dull digs. Test prompts on someone outside the FG.
+- **Spelling variants in live rounds:** with no review step, the alias list has to be good. The optional between-round merge is the safety net.
+- **Venue Wi-Fi:** phones only need to reach Cloudflare, so mobile data works as a backup.
+- **Game-night date:** sets how much stretch scope is realistic.
+- Check Cloudflare's current free-tier limits for Workers and Durable Objects in Phase 1; a single one-night game is tiny, but confirm before relying on it.
