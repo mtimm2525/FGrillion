@@ -96,10 +96,10 @@ Each phase ends with something runnable and a commit.
 - `wrangler dev` locally; route tests with Hono's `app.request()`; a WebSocket smoke script for the real Durable Object (the Workers Vitest pool doesn't support Vitest 5 yet); CI deploys the Worker on `main`.
 - **Done when:** the Pages site connects to the deployed Worker and shows "server online."
 
-### Phase 2 — Content
+### Phase 2 — Content (code ✅, prompts: yours)
 - Write the prompts (aim for 7–10): FG-specific and open-ended, with a wide spread of plausible answers. Bad prompt: "Who's the oldest?" (one answer). Good prompt: "Name something someone in the FG has broken."
 - Content schema in `shared/` (zod): prompts, time limit, multipliers, alias groups, overrides, depth tuning.
-- An upload script plus an admin endpoint.
+- An upload script plus an admin endpoint. The room keeps only the validated content and its hash; `GET /api/rooms/:room/content` publicly shows the prompt count and hash (never the prompts), so anyone can check the commitment. Five wrong PINs lock uploads for 10 minutes.
 - **Done when:** the private file validates and uploads to a local room.
 
 ### Phase 3 — Scoring engine

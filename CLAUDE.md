@@ -13,6 +13,7 @@ A one-night, friend-group ("FG") rare-answer trivia game, played in person: the 
 - `npm run dev`: `wrangler dev` on :8787 and Vite on :5173 (proxies `/api`, WebSockets included). Vite binds `localhost`, so use `localhost`, not 127.0.0.1.
 - `node scripts/smoke-room.mjs [url]`: end-to-end WebSocket check against a running Worker (local or deployed).
 - The Durable Object isn't unit-tested in the Workers runtime: `@cloudflare/vitest-pool-workers` needs Vitest 4 and this repo uses Vitest 5. Keep room logic in pure TS (tested with Vitest), and use the smoke script for the real thing.
+- `npm run content:check [-- --show] [file]`: validate content (default `content/fg.private.ts`) and print the sha256 commitment. `npm run content:upload -- [--url U] [--room R]` uploads it with the admin PIN (asked for without echo, or `FG_ADMIN_PIN`). Local `wrangler dev` reads the PIN from `server/.dev.vars` (copy `.dev.vars.example`).
 - `npm test`: Vitest across all packages. `npm run test:watch` while working.
 - `npm run lint`, `npm run typecheck`, `npm run format`
 - `npm run check`: lint, typecheck, test and build. This is what CI runs; run it before pushing.

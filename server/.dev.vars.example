@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local `wrangler dev`. Production uses `wrangler secret put ADMIN_PIN`.
+ADMIN_PIN=dev-pin-4821

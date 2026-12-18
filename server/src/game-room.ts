@@ -1,12 +1,20 @@
 import { DurableObject } from 'cloudflare:workers';
 import { parseClientMessage, type ServerMessage } from '@fgrillion/shared';
+import { handleContent } from './content-handler.ts';
 
 /**
- * One instance per game. Phase 1: accepts WebSockets and broadcasts how many
- * screens are connected. Uses the hibernation API, so an idle room costs nothing.
+ * One instance per game. Holds the uploaded content and the connected screens.
+ * Uses the WebSocket hibernation API, so an idle room costs nothing.
  */
-export class GameRoom extends DurableObject {
-  override async fetch(): Promise<Response> {
+export class GameRoom extends DurableObject<Env> {
+  override async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname.endsWith('/content')) {
+      return handleContent(request, {
+        storage: this.ctx.storage,
+        adminPin: this.env.ADMIN_PIN,
+        now: () => Date.now(),
+      });
+    }
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);

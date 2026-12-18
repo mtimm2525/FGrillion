@@ -15,12 +15,14 @@
     "build": "npm run build -w web",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p shared && tsc -p server && tsc -p web",
+    "typecheck": "tsc -p shared && tsc -p server && tsc -p web && tsc -p scripts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
-    "art": "node art/render.mjs"
+    "art": "node art/render.mjs",
+    "content:check": "tsx scripts/content.ts check",
+    "content:upload": "tsx scripts/content.ts upload"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -32,6 +34,7 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"

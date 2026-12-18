@@ -24,15 +24,23 @@ export function createApp() {
 
   app.get('/api/health', (c) => c.json({ ok: true, game: GAME_NAME }));
 
+  const room = (c: { env: AppEnv }, name: string) => c.env.GAME_ROOM.get(c.env.GAME_ROOM.idFromName(name));
+
   // One Durable Object per room name; the room handles the WebSocket itself.
   app.get('/api/rooms/:room/ws', (c) => {
-    const room = c.req.param('room');
-    if (!ROOM_ID.test(room)) return c.json({ error: 'bad room id' }, 400);
+    const name = c.req.param('room');
+    if (!ROOM_ID.test(name)) return c.json({ error: 'bad room id' }, 400);
     if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket') {
       return c.json({ error: 'expected a WebSocket upgrade' }, 426);
     }
-    const stub = c.env.GAME_ROOM.get(c.env.GAME_ROOM.idFromName(room));
-    return stub.fetch(c.req.raw);
+    return room(c, name).fetch(c.req.raw);
+  });
+
+  // Content status (GET, public) and upload (PUT, admin PIN). The room checks the PIN.
+  app.on(['GET', 'PUT'], '/api/rooms/:room/content', (c) => {
+    const name = c.req.param('room');
+    if (!ROOM_ID.test(name)) return c.json({ error: 'bad room id' }, 400);
+    return room(c, name).fetch(c.req.raw);
   });
 
   return app;

@@ -46,4 +46,14 @@ describe('worker routes', () => {
     );
     expect(roomFetch).not.toHaveBeenCalled();
   });
+
+  it('forwards content requests to the room', async () => {
+    const { env, roomFetch } = fakeEnv();
+    const app = createApp();
+    expect((await app.request('/api/rooms/fg/content', {}, env)).status).toBe(200);
+    expect((await app.request('/api/rooms/fg/content', { method: 'PUT', body: '{}' }, env)).status).toBe(200);
+    expect((await app.request('/api/rooms/fg/content', { method: 'POST' }, env)).status).toBe(404);
+    expect((await app.request('/api/rooms/BAD!/content', {}, env)).status).toBe(400);
+    expect(roomFetch).toHaveBeenCalledTimes(2);
+  });
 });
