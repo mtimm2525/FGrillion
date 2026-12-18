@@ -1,26 +1,39 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { GAME_NAME } from '@fgrillion/shared';
 
-export interface AppOptions {
-  /** Origins allowed to call the API from a browser (e.g. the GitHub Pages site). */
-  allowedOrigins?: string[];
-  logger?: boolean;
+/** The bindings this Worker needs. Kept minimal so tests can pass a fake. */
+export interface AppEnv {
+  ALLOWED_ORIGINS: string;
+  GAME_ROOM: {
+    idFromName(name: string): unknown;
+    get(id: unknown): { fetch(request: Request): Promise<Response> };
+  };
 }
 
-export function buildApp(opts: AppOptions = {}): FastifyInstance {
-  const app = Fastify({ logger: opts.logger ?? false });
-  const allowed = new Set(opts.allowedOrigins ?? []);
+const ROOM_ID = /^[a-z0-9-]{1,32}$/;
 
-  // Minimal CORS: echo back only origins we trust.
-  app.addHook('onRequest', async (req, reply) => {
-    const origin = req.headers.origin;
-    if (origin && allowed.has(origin)) {
-      reply.header('Access-Control-Allow-Origin', origin);
-      reply.header('Vary', 'Origin');
+export function createApp() {
+  const app = new Hono<{ Bindings: AppEnv }>();
+
+  app.use('/api/*', (c, next) =>
+    cors({
+      origin: (origin) => (c.env.ALLOWED_ORIGINS.split(',').includes(origin) ? origin : null),
+    })(c, next),
+  );
+
+  app.get('/api/health', (c) => c.json({ ok: true, game: GAME_NAME }));
+
+  // One Durable Object per room name; the room handles the WebSocket itself.
+  app.get('/api/rooms/:room/ws', (c) => {
+    const room = c.req.param('room');
+    if (!ROOM_ID.test(room)) return c.json({ error: 'bad room id' }, 400);
+    if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket') {
+      return c.json({ error: 'expected a WebSocket upgrade' }, 426);
     }
+    const stub = c.env.GAME_ROOM.get(c.env.GAME_ROOM.idFromName(room));
+    return stub.fetch(c.req.raw);
   });
-
-  app.get('/api/health', async () => ({ ok: true, game: GAME_NAME }));
 
   return app;
 }

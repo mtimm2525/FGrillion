@@ -7,7 +7,7 @@ export default defineConfig(({ command }) => ({
   plugins: [react()],
   server: {
     port: 5173,
-    // In dev, /api goes to the local Fastify server.
-    proxy: { '/api': 'http://127.0.0.1:3001' },
+    // In dev, /api (including WebSockets) goes to `wrangler dev`.
+    proxy: { '/api': { target: 'http://127.0.0.1:8787', ws: true } },
   },
 }));

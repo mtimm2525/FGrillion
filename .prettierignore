@@ -3,3 +3,5 @@ dist
 art/out
 package-lock.json
 *.md
+.wrangler
+server/worker-configuration.d.ts

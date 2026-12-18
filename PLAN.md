@@ -66,7 +66,7 @@ art/      layer strips and digger sprites as code → PNGs for web/public
 - **Protocol:** typed JSON messages, validated with zod on both ends. Client → server: `join`, `answer`, `admin:start`, `admin:next`. Server → client: `state` snapshots plus `round:results`. One state machine: `lobby → prompt → scoring → dig → … → final`.
 - **Hono Worker:** HTTP routes (`/api/health`, `/api/rooms/:id/ws` upgrade, admin content upload) in front of the Durable Object.
 - **Web:** gets the API URL from `VITE_API_URL` at build time. Without it, the site runs in **demo mode**: a fake room with bots, so the Pages site always shows the dig.
-- **Local dev:** `wrangler dev` runs the Worker and Durable Object locally; Vite proxies `/api` to it. Tests use Cloudflare's Vitest integration to run the Durable Object in the real Workers runtime.
+- **Local dev:** `wrangler dev` runs the Worker and Durable Object locally; Vite proxies `/api` (and WebSockets) to it. Room logic stays in pure TS for unit tests; `scripts/smoke-room.mjs` exercises the real Durable Object.
 
 ## Secrets: nothing spoilable in the repo or the bundle
 
@@ -93,7 +93,7 @@ Each phase ends with something runnable and a commit.
 ### Phase 1 — Cloudflare foundation
 - **You:** create a free Cloudflare account and an API token for deploys, and add the token as a GitHub secret. Claude doesn't handle credentials.
 - Swap Fastify for Hono on Workers; add a hello-world `GameRoom` Durable Object that counts WebSocket connections.
-- `wrangler dev` locally; Vitest with the Workers pool; CI deploys the Worker on `main`.
+- `wrangler dev` locally; route tests with Hono's `app.request()`; a WebSocket smoke script for the real Durable Object (the Workers Vitest pool doesn't support Vitest 5 yet); CI deploys the Worker on `main`.
 - **Done when:** the Pages site connects to the deployed Worker and shows "server online."
 
 ### Phase 2 — Content

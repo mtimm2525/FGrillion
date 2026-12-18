@@ -12,3 +12,5 @@ Thumbs.db
 content/*.private.*
 *.sqlite
 *.db
+.wrangler/
+.dev.vars

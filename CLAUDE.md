@@ -4,13 +4,15 @@ A one-night, friend-group ("FG") rare-answer trivia game, played in person: the 
 
 ## Layout
 - `shared/`: types and the scoring engine (pure TS, no I/O). Imported as `@fgrillion/shared` straight from source; there's no build step.
-- `server/`: currently a Fastify placeholder with `/api/health`. Phase 1 replaces it with Hono on Cloudflare Workers plus a `GameRoom` Durable Object (see PLAN.md).
+- `server/`: Hono on Cloudflare Workers (`src/app.ts`, tested with `app.request()` and a fake env) plus the `GameRoom` Durable Object (`src/game-room.ts`, which uses the WebSocket hibernation API). Config lives in `wrangler.jsonc`; after editing it, run `npm run types -w server` to regenerate `worker-configuration.d.ts`.
 - `web/`: Vite + React front end. It deploys to GitHub Pages at `/FGrillion/`, and runs in demo mode when `VITE_API_URL` is unset in a production build.
 - `art/`: pixel-art layer strips as code (`art/layers/*.mjs`); `npm run art` renders them to `art/out/`.
 - `content/`: game content. `*.private.*` files hold real prompts and overrides and are gitignored. Never commit them, and never import them from `web/`.
 
 ## Commands (npm workspaces, Node 22)
-- `npm run dev`: server on :3001 and Vite on :5173 (proxies `/api`). Vite binds `localhost`, so use `localhost`, not 127.0.0.1.
+- `npm run dev`: `wrangler dev` on :8787 and Vite on :5173 (proxies `/api`, WebSockets included). Vite binds `localhost`, so use `localhost`, not 127.0.0.1.
+- `node scripts/smoke-room.mjs [url]`: end-to-end WebSocket check against a running Worker (local or deployed).
+- The Durable Object isn't unit-tested in the Workers runtime: `@cloudflare/vitest-pool-workers` needs Vitest 4 and this repo uses Vitest 5. Keep room logic in pure TS (tested with Vitest), and use the smoke script for the real thing.
 - `npm test`: Vitest across all packages. `npm run test:watch` while working.
 - `npm run lint`, `npm run typecheck`, `npm run format`
 - `npm run check`: lint, typecheck, test and build. This is what CI runs; run it before pushing.
