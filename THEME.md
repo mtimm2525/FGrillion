@@ -2,6 +2,8 @@
 
 **Concept: the FG lore dig.** Instead of diving into the ocean, players dig down through layers of FG history. Rarer answers dig deeper. The depth meter is a pixel-art cross-section of strata, one per layer, from the surface down to the core.
 
+Art lives in the [FGrillion Figma file](https://www.figma.com/design/nv9ppgm5o3puNY599fgWxg), on the "Pixel Art" page. Strips are 160×40 px at 1×. Each layer's palette is saved as Figma color styles (`L1 Terravalley/…`).
+
 ## Layers (surface → core)
 
 Each layer is defined with the user, one at a time, before its art is made. Every layer gets:
@@ -9,7 +11,7 @@ a meaning (what it is to the FG), visual motifs, a 4–6 color sub-palette, a pi
 
 | # | Layer | Meaning | Motifs / palette | Status |
 |---|---|---|---|---|
-| 1 | Terravalley discord server | _TBD_ | _TBD_ | Not started |
+| 1 | Terravalley discord server | The surface: the server everyone uses, home base for gaming (Minecraft, League), with the York Lane Inter and Fishermen voice channels at its heart | Night-sky pixel treeline with a big translucent TV floating over it (our own art, inspired by the server icon, not Terraria sprites); speaker icons for the two VCs; a grass block and a sword for Minecraft/League. Palette: night navy, dusk blue, deep pine, leaf green, grass green, TV pale cyan. Caption: **"Can we get a scrim?"** | Draft strip in Figma |
 | 2 | Potluck | _TBD_ | _TBD_ | Not started |
 | 3 | Foodsgiving | _TBD_ | _TBD_ | Not started |
 | 4 | Nilsson's backyard | _TBD_ | _TBD_ | Not started |
