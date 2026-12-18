@@ -97,6 +97,7 @@ for (let round = 1; ; round++) {
 await tv.until((c) => c.view.phase === 'final', 'final');
 const scores = tv.view.players.map((p) => `${p.name} ${p.score}`).join(', ');
 console.log(`final: ${scores}`);
+await bots[2].until((c) => c.view.phase === 'final', 'final on a phone');
 const mine = bots[2].view;
 if (mine.you.role !== 'player' || mine.phase !== 'final') fail('player did not reach final');
 if (JSON.stringify(mine).includes(bots[3].view.you.token)) fail("a player saw another player's token");
