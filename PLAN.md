@@ -106,7 +106,7 @@ Each phase ends with something runnable and a commit.
 
 ### Phase 2 — Design (Figma, pixel art)
 Original art in the pixel genre, themed on the FG — not copies of Krillion's sprites, palette or layout.
-- **Theme brief first:** the FG roster (name, one visual trait, one inside joke each), recurring places and objects, and what "going deeper" means for the FG instead of the ocean.
+- **Theme brief first:** see [THEME.md](THEME.md): an FG lore dig through 8 layers, each defined with the user before its art is made; plus the FG roster for avatars.
 - **Pixel workflow in Figma:** fixed canvases (e.g. 32×32 avatars, 16×16 icons) with a 1 px layout grid, pixel snapping on, and a locked 16–24 color palette saved as Figma color styles. Claude can generate starting sprites as pixel grids through the Figma connector; you refine them by hand.
 - **Assets:** one avatar per friend (plus a reaction pose), depth/progress tier markers, FG logo wordmark, UI frame pieces (buttons, panels, timer).
 - **Type:** an open-license pixel font for headings, a readable font for answers.
