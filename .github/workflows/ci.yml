@@ -73,3 +73,11 @@ jobs:
       - name: Deploy Worker
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         run: npm run deploy -w server
+      - name: Set admin PIN
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          ADMIN_PIN: ${{ secrets.ADMIN_PIN }}
+        working-directory: server
+        run: |
+          if [ -z "$ADMIN_PIN" ]; then echo "::notice::ADMIN_PIN secret not set; uploads stay disabled."; exit 0; fi
+          printf '%s' "$ADMIN_PIN" | npx wrangler secret put ADMIN_PIN
