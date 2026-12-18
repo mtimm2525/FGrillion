@@ -7,3 +7,8 @@ dist/
 Thumbs.db
 *.log
 .vscode/
+
+# Real game content: never commit (public repo)
+content/*.private.*
+*.sqlite
+*.db

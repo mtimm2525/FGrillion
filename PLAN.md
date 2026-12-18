@@ -10,8 +10,27 @@ A one-night, FG-only rare-answer trivia game. Everyone answers FG prompts on the
 | Scoring source | Group frequencies (from everyone's submissions) + host overrides | Real data drives most points; host adds inside-joke bonuses / corrections |
 | Group size | 9–15 | Big enough that frequency scoring is meaningful |
 | Stack | TypeScript + React (Vite), small Node server, SQLite | Industry-transferable; one deployable unit |
-| Design | Figma (vector, no pixel art) | Shapes + components beat hand-drawn sprites |
-| Hosting | Own homelab, public IP, Docker + reverse proxy | Free, full control, SQLite persistence is just a local file |
+| Design | Original pixel art, built in Figma, themed on the FG | Pixel look the group likes; Figma's grid makes it manageable for a non-artist |
+| Hosting (API) | Homelab: Linux + Docker, public IP, reached over SSH | Free, full control, SQLite persistence is just a local file |
+| Hosting (web) | GitHub Pages, auto-deployed from `main` | Live preview of progress from day one, free on a public repo |
+| Repo | Public on GitHub | Required for free Pages; see "Secrets" below |
+| Host plays? | Yes | Handled by the fairness protocol below |
+
+## Secrets: nothing spoilable in the repo or the bundle
+
+The repo and everything Pages serves are public, and friends can read the JS bundle.
+
+- Real prompts, aliases and overrides live in `content/fg.private.ts` — **gitignored**, copied to the homelab by hand (scp). The repo carries `content/example.ts` with dummy data so builds and tests work.
+- The front end never contains content. It fetches one prompt at a time from the API after the player joins; the override list never leaves the server.
+- `/api/results` returns 403 until the host flips "revealed".
+
+## Fairness protocol (host also plays)
+
+1. You submit your own answers **before** writing any overrides; the server locks your submission like anyone else's.
+2. After all submissions lock, write the overrides, then post `sha256(fg.private.ts)` in the group chat **before** the reveal — a hash commitment.
+3. After the reveal, share the file; anyone can re-hash it to check you didn't tweak scoring mid-show.
+
+This doesn't erase your edge (you saw everyone's answers while reviewing), so keep overrides to inside-joke bonuses and corrections, and let the group veto any that favor you.
 
 ## Game flow
 
@@ -46,10 +65,13 @@ The scoring engine is a **pure function** `(content, submissions) → results` w
 web/      Vite + React + TS   (player app, host console, reveal screen)
 server/   Node + TS (Fastify or Hono), SQLite (better-sqlite3 / Drizzle)
 shared/   types, zod schemas, scoring engine (used by server + tests)
-content/  prompts.ts — prompts, aliases, overrides (the "hardcoded" part)
+content/  example.ts (committed dummy data) + fg.private.ts (gitignored real prompts, aliases, overrides)
 ```
 
-- One deploy: server serves the built web app + JSON API, packaged as one Docker image and run on the homelab (see Phase 8).
+- **Web** (`web/`) is a static build deployed to GitHub Pages by a GitHub Actions workflow on every push to `main`. It reads the API location from `VITE_API_URL`; when that's unset it runs in **demo mode** against mock data, so the Pages site always shows something playable.
+- **API** (`server/`) is one Docker image run on the homelab. It must be HTTPS (a Pages site can't call a plain-HTTP API: mixed content) and must allow the Pages origin via CORS.
+- Pages details: Vite `base: "/FGrillion/"`, and hash routing (or a copied `404.html`) because Pages has no SPA fallback.
+- **Fallback** if the homelab isn't back in time: run the same container on a free container host, or swap the data layer for a hosted Postgres. Decide by the date set for Phase 8.
 - **No accounts.** Join with display name + room code; server returns a player token stored in `localStorage` so a refresh resumes where you left off.
 - **Host auth:** a secret in an env var, sent as a header to `/host/*` routes. Fine for friends; not real security.
 - **Timer:** server records when each prompt was served; answers arriving well past 25 s (+ grace) are flagged, not rejected — the host decides.
@@ -73,20 +95,25 @@ Each phase ends with something runnable and a commit.
 
 ### Phase 0 — Tooling
 - pnpm workspaces (`web`, `server`, `shared`), TypeScript strict, ESLint + Prettier, Vitest.
-- `CLAUDE.md` with build/test commands and conventions.
-- **Done when:** `pnpm test` and `pnpm dev` run on an empty app.
+- `CLAUDE.md` with build/test commands and conventions; `.gitattributes` (`* text=auto eol=lf`) so Docker on Linux sees LF files.
+- GitHub Actions: test on every push; build `web/` and deploy to Pages on `main`.
+- **Done when:** `pnpm test` and `pnpm dev` run on an empty app, and the Pages URL shows it.
 
 ### Phase 1 — Content
 - Write the prompts (aim 7–10) — FG-specific, open-ended, with a wide spread of plausible answers. Bad prompt: "Who's the oldest?" (one answer). Good prompt: "Name something someone in the FG has broken."
 - Define the content schema in `shared/` with zod: prompt text, time limit, multiplier, alias groups, overrides.
 - **Done when:** content file validates and a test prints all prompts.
 
-### Phase 2 — Design (Figma)
-- Style tile: palette (deep-sea gradient by depth), type, button/input components.
-- Screens: Join · Prompt + timer · Waiting/done · Host review · Reveal (per prompt) · Leaderboard.
-- Assets: vector creatures/icons for depth tiers, FG logo. Export SVGs into `web/src/assets`.
-- Can be done in parallel with Phases 3–4.
-- **Done when:** every screen exists in Figma at phone width and desktop width.
+### Phase 2 — Design (Figma, pixel art)
+Original art in the pixel genre, themed on the FG — not copies of Krillion's sprites, palette or layout.
+- **Theme brief first:** the FG roster (name, one visual trait, one inside joke each), recurring places and objects, and what "going deeper" means for the FG instead of the ocean.
+- **Pixel workflow in Figma:** fixed canvases (e.g. 32×32 avatars, 16×16 icons) with a 1 px layout grid, pixel snapping on, and a locked 16–24 color palette saved as Figma color styles. Claude can generate starting sprites as pixel grids through the Figma connector; you refine them by hand.
+- **Assets:** one avatar per friend (plus a reaction pose), depth/progress tier markers, FG logo wordmark, UI frame pieces (buttons, panels, timer).
+- **Type:** an open-license pixel font for headings, a readable font for answers.
+- **Screens:** Join · Prompt + timer · Waiting/done · Host review · Reveal (per prompt) · Leaderboard, at phone and desktop widths.
+- **Export:** PNG at 1×, scaled in CSS with `image-rendering: pixelated` (integer scales only, so pixels stay crisp).
+- Can run in parallel with Phases 3–4.
+- **Done when:** every friend has an avatar and every screen exists at both widths.
 
 ### Phase 3 — Scoring engine (the core)
 - `normalize()`: case, whitespace, punctuation, articles, simple plurals.
@@ -115,6 +142,7 @@ Each phase ends with something runnable and a commit.
 - **Done when:** a full reveal runs smoothly screen-shared.
 
 ### Phase 8 — Deploy (homelab) + dry run
+- Claude can drive this over SSH once the homelab is back (you add the key/host; Claude never handles passwords).
 - Multi-stage `Dockerfile` → one image; `docker compose` on the homelab with SQLite on a bind-mounted volume.
 - Reverse proxy (Caddy recommended: automatic HTTPS) in front; expose only 443 (+80 for the ACME challenge). Players need HTTPS — browsers restrict features on plain HTTP and the host secret travels in a header.
 - A domain or subdomain pointed at the public IP makes TLS trivial. Alternative: Cloudflare Tunnel, which needs no open ports and hides your home IP.
@@ -130,6 +158,5 @@ Each phase ends with something runnable and a commit.
 
 - **Content is the real risk, not code.** Prompts that funnel everyone to one answer make dull scores. Test prompts on someone outside the FG.
 - **Alias review is manual work** — 12 players × 8 prompts ≈ 100 answers. The review UI is worth polishing.
-- **Host plays too?** If you author overrides, you know the scoring. Options: you don't play, or you play first before writing overrides.
 - **Game-night date** — sets how much stretch scope is realistic.
-- Homelab exposure: domain vs. Cloudflare Tunnel; what hypervisor/container setup the lab runs.
+- Homelab exposure: domain vs. Cloudflare Tunnel (homelab is Linux + Docker, back later).
