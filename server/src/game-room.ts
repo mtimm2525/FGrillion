@@ -2,13 +2,15 @@ import { DurableObject } from 'cloudflare:workers';
 import {
   Content,
   advance,
-  allAnswered,
   closeRound,
   join,
   kick,
   newGame,
+  nextDeadline,
   parseClientMessage,
+  readyToClose,
   reset,
+  review,
   submitAnswer,
   viewFor,
   type ClientMessage,
@@ -77,12 +79,26 @@ export class GameRoom extends DurableObject<Env> {
     this.broadcast(ws);
   }
 
-  /** Round timer. */
+  /** Round timer and last-guess deadlines. */
   override async alarm(): Promise<void> {
-    const round = this.game.round;
-    if (this.game.phase === 'question' && round && Date.now() >= round.endsAt) {
-      await this.apply(closeRound(this.game));
-    }
+    if (this.game.phase !== 'question') return;
+    // Closes the round if it's ready; otherwise re-arms and refreshes screens (the host's
+    // review list opens when the timer runs out).
+    await this.settle();
+  }
+
+  /** Close the round if nothing is left to wait for, else schedule the next check. */
+  private async settle(): Promise<void> {
+    const now = Date.now();
+    if (readyToClose(this.game, this.connectedPlayerIds(), now)) return this.apply(closeRound(this.game));
+    await this.arm(now);
+    this.broadcast();
+  }
+
+  private async arm(now = Date.now()): Promise<void> {
+    const at = nextDeadline(this.game, now);
+    if (at === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(at);
   }
 
   private async handle(ws: WebSocket, msg: ClientMessage): Promise<void> {
@@ -127,8 +143,24 @@ export class GameRoom extends DurableObject<Env> {
         const r = submitAnswer(this.game, who.playerId, msg.text, Date.now());
         if (!r.ok) return this.send(ws, errorMessage(r.error));
         await this.save(r.value);
-        if (allAnswered(this.game, this.connectedPlayerIds())) return this.apply(closeRound(this.game));
-        return this.broadcast();
+        return this.settle();
+      }
+
+      case 'review': {
+        if (who.role !== 'host') return this.send(ws, errorMessage('Only the host can do that.'));
+        const decision =
+          msg.decision === 'merge'
+            ? msg.group !== undefined
+              ? { kind: 'merge' as const, group: msg.group }
+              : msg.into !== undefined
+                ? { kind: 'merge' as const, into: msg.into }
+                : null
+            : { kind: msg.decision };
+        if (!decision) return this.send(ws, errorMessage('Pick what to merge it with.'));
+        const r = review(this.game, msg.key, decision, Date.now());
+        if (!r.ok) return this.send(ws, errorMessage(r.error));
+        await this.save(r.value);
+        return this.settle();
       }
 
       case 'control': {
@@ -170,11 +202,7 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     await this.save(r.value);
-    if (this.game.phase === 'question' && this.game.round) {
-      await this.ctx.storage.setAlarm(this.game.round.endsAt + 250);
-    } else {
-      await this.ctx.storage.deleteAlarm();
-    }
+    await this.arm();
     this.broadcast();
   }
 

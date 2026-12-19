@@ -84,7 +84,18 @@ export function HostScreen({ room, view, send, error, clockOffset, leaveHost }: 
               </li>
             ))}
           </ul>
-          <button onClick={() => control('close')}>Close round now</button>
+          {view.review && <ReviewPanel review={view.review} send={send} now={now} />}
+          <button
+            onClick={() => {
+              if (
+                !view.review?.waiting ||
+                window.confirm('Answers still waiting for review will score 0. Close the round?')
+              )
+                control('close');
+            }}
+          >
+            Close round now
+          </button>
         </section>
       )}
 
@@ -140,6 +151,111 @@ export function HostScreen({ room, view, send, error, clockOffset, leaveHost }: 
         </button>
       </footer>
     </main>
+  );
+}
+
+/**
+ * Off-list answers on a review prompt. During the round only a count shows (the TV is
+ * public, and seeing answers would help people); once answering is over, each waiting
+ * answer pops up for the host to accept, merge or turn down.
+ */
+function ReviewPanel({
+  review,
+  send,
+  now,
+}: {
+  review: NonNullable<GameView['review']>;
+  send: (m: ClientMessage) => void;
+  now: number;
+}) {
+  const guesses = review.lastGuesses.map((g) => (
+    <li key={g.name}>
+      {g.name} is taking a last guess ({Math.max(0, Math.ceil((g.until - now) / 1000))}s)
+    </li>
+  ));
+  if (!review.open) {
+    return review.waiting > 0 ? (
+      <p className="dim">
+        {review.waiting} {review.waiting === 1 ? 'answer' : 'answers'} to check when time's up
+      </p>
+    ) : null;
+  }
+  if (review.items.length === 0) return guesses.length ? <ul className="plain">{guesses}</ul> : null;
+  return (
+    <div className="modal-backdrop">
+      <div className="modal" role="dialog" aria-label="Check answers">
+        <h2>Does it count?</h2>
+        <p className="dim small">Not on the list. A turned-down player gets one last guess.</p>
+        {review.items.map((item) => (
+          <ReviewItem key={item.key} item={item} review={review} send={send} />
+        ))}
+        {guesses.length > 0 && <ul className="plain dim">{guesses}</ul>}
+      </div>
+    </div>
+  );
+}
+
+function ReviewItem({
+  item,
+  review,
+  send,
+}: {
+  item: NonNullable<GameView['review']>['items'][number];
+  review: NonNullable<GameView['review']>;
+  send: (m: ClientMessage) => void;
+}) {
+  const [target, setTarget] = useState('');
+  const others = review.items.filter((o) => o.key !== item.key);
+  const merge = () => {
+    if (target.startsWith('g:'))
+      send({ type: 'review', key: item.key, decision: 'merge', group: Number(target.slice(2)) });
+    else if (target.startsWith('p:'))
+      send({ type: 'review', key: item.key, decision: 'merge', into: target.slice(2) });
+  };
+  return (
+    <div className="review-item">
+      <p className="answer big">{item.text}</p>
+      <p className="dim small">
+        {item.names.join(', ')}
+        {item.spellings.length > 1 && ` · also typed as ${item.spellings.slice(1).join(', ')}`}
+      </p>
+      <div className="row">
+        <button
+          className="ok-btn"
+          onClick={() => send({ type: 'review', key: item.key, decision: 'accept' })}
+        >
+          Counts
+        </button>
+        <select value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Same answer as">
+          <option value="">Same as…</option>
+          {others.length > 0 && (
+            <optgroup label="Other answers waiting">
+              {others.map((o) => (
+                <option key={o.key} value={`p:${o.key}`}>
+                  {o.text}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="On the list">
+            {review.groups.map((g) => (
+              <option key={g.index} value={`g:${g.index}`}>
+                {g.display}
+              </option>
+            ))}
+          </optgroup>
+        </select>
+        <button disabled={!target} onClick={merge}>
+          Merge
+        </button>
+        <button
+          className="bad-btn"
+          onClick={() => send({ type: 'review', key: item.key, decision: 'reject' })}
+        >
+          Doesn't count
+        </button>
+      </div>
+    </div>
   );
 }
 

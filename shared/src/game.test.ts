@@ -3,13 +3,17 @@ import example from '../../content/example.ts';
 import { Content } from './content.ts';
 import {
   ANSWER_GRACE_MS,
+  FINAL_GUESS_MS,
   advance,
   allAnswered,
   closeRound,
   join,
   kick,
   newGame,
+  nextDeadline,
+  readyToClose,
   reset,
+  review,
   submitAnswer,
   viewFor,
   type GameState,
@@ -73,9 +77,9 @@ describe('a full game', () => {
 
     s = must(submitAnswer(s, 'id-Nick', 'Pepperoni', 2000));
     s = must(submitAnswer(s, 'id-Ras', 'roni', 2000));
-    expect(allAnswered(s, ['id-Nick', 'id-Ras', 'id-Noah'])).toBe(false);
+    expect(allAnswered(s, ['id-Nick', 'id-Ras', 'id-Noah'], 2000)).toBe(false);
     s = must(submitAnswer(s, 'id-Noah', 'anchovies', 2000));
-    expect(allAnswered(s, ['id-Nick', 'id-Ras', 'id-Noah'])).toBe(true);
+    expect(allAnswered(s, ['id-Nick', 'id-Ras', 'id-Noah'], 2000)).toBe(true);
 
     s = must(closeRound(s));
     expect(s.phase).toBe('results');
@@ -160,5 +164,142 @@ describe('viewFor', () => {
   it('shows a kicked player as a guest', () => {
     const s = kick(withPlayers('Nick'), 'id-Nick');
     expect(viewFor(s, { role: 'player', playerId: 'id-Nick' }, new Set(), 0).you).toEqual({ role: 'guest' });
+  });
+});
+
+describe('checked answers', () => {
+  const checked = Content.parse({
+    version: 1,
+    prompts: [
+      {
+        id: 'channels',
+        text: 'Name a voice channel.',
+        onlyListed: true,
+        aliases: [['Gaming'], ['League', 'lol']],
+      },
+      {
+        id: 'games',
+        text: 'Name a game we scrimmed.',
+        onlyListed: true,
+        review: true,
+        aliases: [['Deadlock'], ['Valorant', 'val']],
+      },
+    ],
+  });
+  const loadChecked = () => ({ content: checked, contentSource: 'uploaded' as const });
+  const ids = ['id-Nick', 'id-Ras', 'id-Noah'];
+  const round1 = () => must(advance(withPlayers('Nick', 'Ras', 'Noah'), 0, loadChecked));
+  const round2 = () => must(advance(must(closeRound(round1())), 0, loadChecked));
+
+  it('refuses an off-list answer on a listed prompt, so the player can try again', () => {
+    const s = round1();
+    const r = submitAnswer(s, 'id-Nick', 'Minecraft', 1);
+    expect(r).toEqual({ ok: false, error: '"Minecraft" isn\'t an answer. Try another.' });
+    expect(must(submitAnswer(s, 'id-Nick', 'LOL', 2)).round?.answers).toEqual({ 'id-Nick': 'LOL' });
+  });
+
+  it('holds an off-list answer for the host on a review prompt', () => {
+    const s = must(submitAnswer(round2(), 'id-Nick', 'Among Us', 1));
+    expect(s.round?.pending).toEqual({ 'id-Nick': 'Among Us' });
+    expect(s.round?.answers).toEqual({});
+    const host = viewFor(s, { role: 'host' }, new Set(ids), 2);
+    expect(host.review).toMatchObject({ open: false, waiting: 1, items: [] }); // still answering
+    const later = viewFor(s, { role: 'host' }, new Set(ids), s.round!.endsAt);
+    expect(later.review?.items).toEqual([
+      { key: 'among us', text: 'Among Us', spellings: ['Among Us'], names: ['Nick'] },
+    ]);
+    expect(later.review?.groups.map((g) => g.display)).toEqual(['Deadlock', 'Valorant']);
+    expect(viewFor(s, { role: 'player', playerId: 'id-Nick' }, new Set(ids), 2).yourStatus).toBe('pending');
+  });
+
+  it.each([
+    ['accept', { kind: 'accept' } as const, [['Deadlock'], ['Valorant', 'val'], ['Among Us', 'among us!']]],
+    [
+      'merge into a listed answer',
+      { kind: 'merge', group: 1 } as const,
+      [['Deadlock'], ['Valorant', 'val', 'Among Us', 'among us!']],
+    ],
+  ])('%s: counts everyone who gave it, and adds it to the list', (_, decision, aliases) => {
+    let s = round2();
+    s = must(submitAnswer(s, 'id-Nick', 'Among Us', 1));
+    s = must(submitAnswer(s, 'id-Ras', 'among us!', 1));
+    s = must(review(s, 'among us', decision, 30_000));
+    expect(s.round?.answers).toEqual({ 'id-Nick': 'Among Us', 'id-Ras': 'among us!' });
+    expect(s.round?.pending).toEqual({});
+    expect(s.content?.prompts[1]?.aliases).toEqual(aliases);
+    // Someone else typing it now counts straight away.
+    expect(must(submitAnswer(s, 'id-Noah', 'AMONG US', 2)).round?.answers['id-Noah']).toBe('AMONG US');
+  });
+
+  it('merges two waiting answers into one new answer', () => {
+    let s = round2();
+    s = must(submitAnswer(s, 'id-Nick', 'SCP', 1));
+    s = must(submitAnswer(s, 'id-Ras', 'SCP Secret Laboratory', 1));
+    s = must(review(s, 'scp secret laboratory', { kind: 'merge', into: 'scp' }, 30_000));
+    expect(s.content?.prompts[1]?.aliases.at(-1)).toEqual(['SCP', 'SCP Secret Laboratory']);
+    s = must(closeRound(s));
+    expect(s.results?.groups.map((g) => [g.display, g.count])).toEqual([['SCP', 2]]);
+  });
+
+  it('gives a turned-down player one last guess, then they are out', () => {
+    let s = round2();
+    const end = s.round!.endsAt;
+    s = must(submitAnswer(s, 'id-Nick', 'Chess', 1));
+    s = must(review(s, 'chess', { kind: 'reject' }, end + 2000));
+    const nick = viewFor(s, { role: 'player', playerId: 'id-Nick' }, new Set(ids), end + 2000);
+    expect(nick).toMatchObject({
+      yourStatus: 'last-guess',
+      yourRejected: 'Chess',
+      yourDeadline: end + 2000 + FINAL_GUESS_MS,
+    });
+    expect(readyToClose(s, ['id-Nick'], end + 3000)).toBe(false); // last guess open
+    expect(nextDeadline(s, end + 3000)).toBe(end + 2000 + FINAL_GUESS_MS + ANSWER_GRACE_MS + 50);
+
+    // The same turned-down answer is refused at once (no strike).
+    expect(submitAnswer(s, 'id-Nick', 'chess', end + 3000).ok).toBe(false);
+    s = must(submitAnswer(s, 'id-Nick', 'Checkers', end + 4000));
+    expect(submitAnswer(s, 'id-Nick', 'Deadlock', end + 4500)).toEqual({ ok: false, error: "Time's up." }); // guess used
+    s = must(review(s, 'checker', { kind: 'reject' }, end + 5000));
+    expect(viewFor(s, { role: 'player', playerId: 'id-Nick' }, new Set(), end + 5000).yourStatus).toBe('out');
+    expect(submitAnswer(s, 'id-Nick', 'Deadlock', end + 5000).ok).toBe(false);
+    expect(readyToClose(s, ['id-Nick'], end + 5000)).toBe(true);
+    s = must(closeRound(s));
+    expect(s.results?.groups).toMatchObject([{ display: 'Checkers', override: 'unlisted', points: 0 }]);
+  });
+
+  it('a last guess on the list counts', () => {
+    let s = round2();
+    s = must(submitAnswer(s, 'id-Nick', 'Chess', 1));
+    s = must(review(s, 'chess', { kind: 'reject' }, 2));
+    s = must(submitAnswer(s, 'id-Nick', 'val', 3));
+    expect(s.round?.answers).toEqual({ 'id-Nick': 'val' });
+    expect(allAnswered(s, ['id-Nick'], 3)).toBe(true);
+  });
+
+  it('waits for the host: a pending answer blocks closing even after the timer', () => {
+    let s = round2();
+    s = must(submitAnswer(s, 'id-Nick', 'Chess', 1));
+    const after = s.round!.endsAt + ANSWER_GRACE_MS + 100;
+    expect(readyToClose(s, ids, after)).toBe(false);
+    expect(nextDeadline(s, after)).toBeNull();
+    // The host can still force it: waiting answers score 0.
+    s = must(closeRound(s));
+    expect(s.results?.groups).toMatchObject([{ display: 'Chess', override: 'unlisted' }]);
+  });
+
+  it('rejects bad review calls', () => {
+    const s = must(submitAnswer(round2(), 'id-Nick', 'Chess', 1));
+    expect(review(s, 'nope', { kind: 'accept' }, 2).ok).toBe(false);
+    expect(review(s, 'chess', { kind: 'merge', group: 9 }, 2).ok).toBe(false);
+    expect(review(s, 'chess', { kind: 'merge', into: 'chess' }, 2).ok).toBe(false);
+    expect(review(s, 'chess', { kind: 'merge', into: 'other' }, 2).ok).toBe(false);
+  });
+
+  it('keeps accepted answers out of other screens until results', () => {
+    let s = must(submitAnswer(round2(), 'id-Nick', 'Among Us', 1));
+    s = must(review(s, 'among us', { kind: 'accept' }, 2));
+    const ras = JSON.stringify(viewFor(s, { role: 'player', playerId: 'id-Ras' }, new Set(ids), 3));
+    expect(ras).not.toContain('Among Us');
+    expect(ras).not.toContain('Valorant');
   });
 });

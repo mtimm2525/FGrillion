@@ -22,6 +22,16 @@ export const ClientMessage = z.discriminatedUnion('type', [
     action: z.enum(['advance', 'close', 'reset', 'kick']),
     playerId: z.string().max(64).optional(),
   }),
+  /** The host's call on an off-list answer waiting for review (see `review` in game.ts). */
+  z.object({
+    type: z.literal('review'),
+    key: z.string().max(200),
+    decision: z.enum(['accept', 'reject', 'merge']),
+    /** For merge: an index into the prompt's list... */
+    group: z.number().int().min(0).max(1000).optional(),
+    /** ...or another waiting answer's key. */
+    into: z.string().max(200).optional(),
+  }),
 ]);
 export type ClientMessage = z.infer<typeof ClientMessage>;
 

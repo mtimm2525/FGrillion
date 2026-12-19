@@ -44,6 +44,11 @@ export function normalize(raw: string): string {
   return words.join(' ');
 }
 
+/** Normalized forms of every listed spelling, for checking an answer against the list. */
+export function listedKeys(aliases: readonly (readonly string[])[]): Set<string> {
+  return new Set(aliases.flat().map(normalize));
+}
+
 export interface RoundAnswer {
   playerId: string;
   text: string;

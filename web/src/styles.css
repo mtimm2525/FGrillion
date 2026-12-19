@@ -311,3 +311,95 @@ button.quiet {
     padding: 1rem;
   }
 }
+
+/* Answer checking */
+.pop {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  animation: pop-in 0.25s ease-out;
+}
+.pop.bad {
+  background: #4a1f2a;
+  border: 2px solid var(--bad);
+  color: #ffd9d3;
+  animation:
+    pop-in 0.25s ease-out,
+    shake 0.35s 0.1s;
+}
+.pop.warn {
+  background: #4a3a1f;
+  border: 2px solid var(--accent);
+}
+@keyframes pop-in {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+@keyframes shake {
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.6);
+  display: grid;
+  place-items: center;
+  z-index: 20;
+}
+.modal {
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  width: min(48rem, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  animation: pop-in 0.2s ease-out;
+}
+.review-item {
+  border-top: 1px solid #3b4a80;
+  padding: 0.75rem 0;
+}
+.review-item .big {
+  margin: 0;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+select {
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 0.7rem;
+  border-radius: 0.5rem;
+  border: 2px solid #3b4a80;
+  background: #141c3a;
+  color: inherit;
+  max-width: 16rem;
+}
+.ok-btn {
+  border-color: var(--ok);
+}
+.bad-btn {
+  border-color: var(--bad);
+}
+ul.plain {
+  list-style: none;
+  padding: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .pop.bad,
+  .modal {
+    animation: none;
+  }
+}

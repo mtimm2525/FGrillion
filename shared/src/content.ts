@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalize } from './scoring.ts';
 
 /**
  * Game content: the prompts, the answers that count as the same thing, and the
@@ -40,6 +41,12 @@ export const Prompt = z
     aliases: z.array(z.array(answerText).min(1)).default([]),
     /** Only answers in `aliases` score; anything else counts as invalid (0 points, not counted). */
     onlyListed: z.boolean().default(false),
+    /**
+     * With `onlyListed`: an off-list answer goes to the host to accept (as a new answer or
+     * merged into one) or turn down, instead of being refused on the spot. A player the
+     * host turns down gets one last guess.
+     */
+    review: z.boolean().default(false),
     overrides: z.array(Override).default([]),
   })
   .superRefine((p, ctx) => {
@@ -50,12 +57,17 @@ export const Prompt = z
         message: 'onlyListed needs at least one listed answer',
       });
     }
+    if (p.review && !p.onlyListed) {
+      ctx.addIssue({ code: 'custom', path: ['review'], message: 'review needs onlyListed' });
+    }
+    // Spellings are matched after normalize(), so two groups that normalize the same
+    // would silently swallow each other.
     const seen = new Map<string, number>();
     p.aliases.forEach((group, g) => {
       for (const a of group) {
-        const key = loose(a);
+        const key = normalize(a);
         const prev = seen.get(key);
-        if (prev !== undefined) {
+        if (prev !== undefined && prev !== g) {
           ctx.addIssue({
             code: 'custom',
             path: ['aliases', g],
