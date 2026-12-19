@@ -1,9 +1,10 @@
 import { GAME_NAME } from '@fgrillion/shared';
 import { apiBase } from './api.ts';
-import { useRoom } from './useRoom.ts';
+import { useRoom, useWakeLock } from './useRoom.ts';
 import { JoinScreen } from './JoinScreen.tsx';
 import { HostScreen } from './HostScreen.tsx';
 import { PlayerScreen } from './PlayerScreen.tsx';
+import { Demo } from './Demo.tsx';
 
 const room =
   new URLSearchParams(window.location.search)
@@ -13,19 +14,13 @@ const room =
     .slice(0, 32) || 'fg';
 
 export function App() {
-  if (apiBase === null) {
-    return (
-      <main className="center">
-        <h1>{GAME_NAME}</h1>
-        <p>Demo mode: no game server connected.</p>
-      </main>
-    );
-  }
+  if (apiBase === null || new URLSearchParams(window.location.search).has('demo')) return <Demo />;
   return <Room />;
 }
 
 function Room() {
   const r = useRoom(room);
+  useWakeLock(r.view !== null && r.view.you.role !== 'guest');
   const banner = r.connection === 'reconnecting' && <div className="banner">Reconnecting...</div>;
   if (!r.view) {
     return (

@@ -89,3 +89,34 @@ export function useServerNow(clockOffset: number, ms = 250): number {
   }, [clockOffset, ms]);
   return now;
 }
+
+/**
+ * Keep the screen on while `active` (where the browser supports it), so phones don't
+ * lock mid-round. Browsers drop the lock when the tab is hidden, so it's re-taken on return.
+ */
+export function useWakeLock(active: boolean): void {
+  useEffect(() => {
+    if (!active || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let stopped = false;
+    const take = () => {
+      if (stopped || document.visibilityState !== 'visible') return;
+      navigator.wakeLock
+        .request('screen')
+        .then((l) => {
+          if (stopped) void l.release();
+          else lock = l;
+        })
+        .catch(() => {
+          // Not allowed (e.g. low battery); the game still works.
+        });
+    };
+    take();
+    document.addEventListener('visibilitychange', take);
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', take);
+      void lock?.release();
+    };
+  }, [active]);
+}

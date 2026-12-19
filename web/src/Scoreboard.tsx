@@ -1,14 +1,15 @@
 import type { GameView } from '@fgrillion/shared';
+import { rankOf } from './rank.ts';
 
-/** Depth bars until the dig view exists (Phase 5). */
+/** Ranked list with depth bars; a full bar means the Ring of Fire. */
 export function Scoreboard({ view, highlight }: { view: GameView; highlight?: string }) {
   // Full bar = reached the Ring of Fire.
   const bottom = view.ringOfFireAt ?? Math.max(1, ...view.players.map((p) => p.score));
   return (
     <ol className="scoreboard">
-      {view.players.map((p, i) => (
+      {view.players.map((p) => (
         <li key={p.id} className={p.id === highlight ? 'me' : undefined}>
-          <span className="rank">{i + 1}</span>
+          <span className="rank">{rankOf(view.players, p.score)}</span>
           <span className="name">
             {p.name}
             {!p.connected && <span className="dim"> (away)</span>}

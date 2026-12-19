@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { FINAL_GUESS_MS, MAX_ANSWER, type ClientMessage, type GameView } from '@fgrillion/shared';
 import { Scoreboard, Timer } from './Scoreboard.tsx';
+import { rankOf } from './rank.ts';
 import { useServerNow } from './useRoom.ts';
+import { DigWorld } from './dig/DigWorld.tsx';
 
 interface Props {
   view: GameView;
@@ -13,41 +15,81 @@ interface Props {
 
 /** A phone: answer prompts and see your own dig. */
 export function PlayerScreen({ view, me, send, error, clockOffset }: Props) {
-  const rank = view.players.findIndex((p) => p.id === me.id) + 1;
   const score = view.players.find((p) => p.id === me.id)?.score ?? 0;
+  const rank = rankOf(view.players, score);
+  const tied = view.players.filter((p) => p.score === score).length > 1;
+
+  // At the end, show your own depth first, then pan down to the Ring of Fire.
+  const [showCore, setShowCore] = useState(false);
+  useEffect(() => {
+    if (view.phase !== 'final') return;
+    const t = setTimeout(() => setShowCore(true), 3500);
+    return () => {
+      clearTimeout(t);
+      setShowCore(false);
+    };
+  }, [view.phase]);
 
   return (
-    <main className="phone">
-      <header className="phone-header">
-        <strong>{me.name}</strong>
-        <span>
-          {score} deep · #{rank}
-        </span>
-      </header>
+    <>
+      <DigWorld
+        diggers={view.players}
+        ringOfFireAt={view.ringOfFireAt}
+        follow={showCore ? 'core' : me.id}
+        me={me.id}
+        zoom={1.5}
+        spriteRatio={0.75}
+        focus={0.8}
+        headroom={0.8}
+        names={view.players.length <= 8}
+      />
+      <main className="phone">
+        <header className="phone-header glass">
+          <strong>{me.name}</strong>
+          <span>
+            {score} deep · #{rank}
+          </span>
+        </header>
 
-      {view.phase === 'lobby' && (
-        <section className="center">
-          <h2>You're in!</h2>
-          <p className="dim">Watch the TV. The dig starts soon.</p>
-        </section>
-      )}
+        {view.phase === 'lobby' && (
+          <section className="center glass">
+            <h2>You're in!</h2>
+            <p className="dim">Watch the TV. The dig starts soon.</p>
+          </section>
+        )}
 
-      {view.phase === 'question' && view.round && (
-        <AnswerForm key={view.round.number} view={view} send={send} error={error} clockOffset={clockOffset} />
-      )}
+        {view.phase === 'question' && view.round && (
+          <AnswerForm
+            key={view.round.number}
+            view={view}
+            send={send}
+            error={error}
+            clockOffset={clockOffset}
+          />
+        )}
 
-      {view.phase === 'results' && view.results && <MyResult view={view} meId={me.id} />}
+        {view.phase === 'results' && view.results && <MyResult view={view} meId={me.id} />}
 
-      {view.phase === 'final' && (
-        <section className="center">
-          <h2>{rank === 1 ? 'You dug deepest!' : `You finished #${rank}`}</h2>
-          <p className="big">{score} deep</p>
-          <Scoreboard view={view} highlight={me.id} />
-        </section>
-      )}
+        {view.phase === 'final' && (
+          <section className="center glass">
+            <h2>
+              {rank === 1
+                ? tied
+                  ? 'Tied for deepest!'
+                  : 'You dug deepest!'
+                : `You finished #${rank}${tied ? ' (tied)' : ''}`}
+            </h2>
+            {view.ringOfFireAt !== null && score >= view.ringOfFireAt && (
+              <p className="ok">You reached the Ring of Fire!</p>
+            )}
+            <p className="big">{score} deep</p>
+            <Scoreboard view={view} highlight={me.id} />
+          </section>
+        )}
 
-      {error && view.phase !== 'question' && <p className="error">{error.message}</p>}
-    </main>
+        {error && view.phase !== 'question' && <p className="error glass">{error.message}</p>}
+      </main>
+    </>
   );
 }
 
@@ -67,13 +109,17 @@ function AnswerForm({
   const now = useServerNow(clockOffset);
   const [text, setText] = useState(yourAnswer ?? '');
   const lastGuess = status === 'last-guess' && yourDeadline !== null;
+  // A buzz when an answer is refused, so it's noticed without reading.
+  useEffect(() => {
+    if (error) navigator.vibrate?.([60, 40, 60]);
+  }, [error]);
   const closed = status === 'out' || (now > round.endsAt && !lastGuess);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     send({ type: 'answer', text });
   };
   return (
-    <section className="stack">
+    <section className="stack glass">
       <h2 className="prompt">{round.text}</h2>
       {lastGuess ? (
         <Timer endsAt={yourDeadline} now={now} limit={Math.round(FINAL_GUESS_MS / 1000)} />
@@ -130,7 +176,7 @@ function MyResult({ view, meId }: { view: GameView; meId: string }) {
   const group = results.groups.find((g) => g.names.includes(me?.name ?? ''));
   const points = results.points[meId] ?? 0;
   return (
-    <section className="center">
+    <section className="center glass">
       <p className="dim">{results.text}</p>
       {group ? (
         <>
