@@ -111,11 +111,11 @@ Each phase ends with something runnable and a commit.
 - Durable Object state machine, server-side timer via alarms, join/rejoin with tokens, admin PIN check, broadcasts.
 - **Done when:** a scripted 12-bot game runs end to end against `wrangler dev` in a test.
 
-### Phase 5 — Art pipeline + dig renderer (renderer ✅; layers 1–7 art: export from Figma)
+### Phase 5 — Art pipeline + dig renderer ✅
 - ✅ `web/src/dig/`: `DigWorld` fills the screen behind the UI: 8 strips with dirt between, our own miner sprite (two-frame pick swing, a color per player), tunnels, and a camera that glides with whole-number pixel scaling. TV: tours the pack, then follows the deepest; the final screen pans to the Ring of Fire. Phone: follows its owner, then the core at the end.
 - ✅ Depth: layers 1–7 each span `ringOfFireAt / 7` points; reaching `ringOfFireAt` lands you in the Ring of Fire.
 - ✅ Demo mode (Pages without a server, or `?demo`): bots dig rounds and stop at the Ring of Fire.
-- Layer art: `npm run art` writes code-drawn strips (layer 8) to `web/src/assets/layers/lN.png`. Layers 1–7 still need their Figma strips exported (160×40, 1×, PNG) as `l1.png`…`l7.png` in that folder; until then they show palette stand-ins.
+- ✅ Layer art in `web/src/assets/layers/`: layers 1–7 exported from Figma (160×40, 1×), layer 8 written by `npm run art`. A missing strip falls back to a palette stand-in.
 
 ### Phase 6 — Phone view (basic version ✅; dig animation comes with Phase 5)
 - Join with name → wait → prompt + timer + answer box → own dig animation → next round. Rejoin on refresh.
