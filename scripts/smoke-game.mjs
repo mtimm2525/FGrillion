@@ -4,7 +4,11 @@
 const args = process.argv.slice(2);
 const botsAt = args.indexOf('--bots');
 const BOTS = botsAt >= 0 ? Number(args[botsAt + 1]) : 4;
-const base = new URL(args.find((a, i) => !a.startsWith('--') && i !== botsAt + 1) ?? 'http://127.0.0.1:8787');
+// The first argument that isn't a flag or the value after --bots.
+const base = new URL(
+  args.find((a, i) => !a.startsWith('--') && (botsAt < 0 || i !== botsAt + 1)) ?? 'http://127.0.0.1:8787',
+);
+console.log(`target ${base.origin}`);
 const PIN = process.env.FG_ADMIN_PIN ?? 'dev-pin-4821';
 const room = `smoke-${Date.now()}`;
 
