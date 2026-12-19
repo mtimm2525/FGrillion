@@ -1,4 +1,4 @@
-import type { Content } from './content.ts';
+import { ringOfFireAt, type Content } from './content.ts';
 import { scoreRound } from './scoring.ts';
 
 /**
@@ -40,6 +40,8 @@ export interface GameState {
   /** Content snapshot taken when the game starts, so an upload mid-game can't shift rounds. */
   content: Content | null;
   contentSource: 'uploaded' | 'example' | null;
+  /** Points where the Ring of Fire starts, fixed when the game starts (depends on player count). */
+  ringOfFireAt: number | null;
   /** Index into content.prompts of the current or last round; -1 before the first. */
   roundIndex: number;
   round: { startedAt: number; endsAt: number; answers: Record<string, string> } | null;
@@ -51,6 +53,7 @@ export const newGame = (): GameState => ({
   players: [],
   content: null,
   contentSource: null,
+  ringOfFireAt: null,
   roundIndex: -1,
   round: null,
   results: null,
@@ -105,6 +108,7 @@ export function advance(
   const base = state.phase === 'lobby' ? { ...state, ...loadContent() } : state;
   const content = base.content;
   if (!content) return fail('No content loaded.');
+  if (state.phase === 'lobby') base.ringOfFireAt = ringOfFireAt(content, state.players.length);
   const index = base.roundIndex + 1;
   const prompt = content.prompts[index];
   if (!prompt) return ok({ ...base, phase: 'final', round: null });
@@ -205,7 +209,8 @@ export interface GameView {
       })
     | null;
   totalRounds: number | null;
-  pointsToBottom: number | null;
+  /** Points where the Ring of Fire (layer 8) starts; null in the lobby. */
+  ringOfFireAt: number | null;
   contentSource: GameState['contentSource'];
 }
 
@@ -260,7 +265,7 @@ export function viewFor(
       })),
     },
     totalRounds: state.content?.prompts.length ?? null,
-    pointsToBottom: state.content?.depth.pointsToBottom ?? null,
+    ringOfFireAt: state.ringOfFireAt,
     contentSource: state.contentSource,
   };
 }

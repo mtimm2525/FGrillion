@@ -52,5 +52,5 @@ export default defineContent({
       overrides: [{ kind: 'bonus', answer: 'school supplies', points: 100 }],
     },
   ],
-  depth: { pointsToBottom: 2500 },
+  depth: { ringOfFire: 0.7 },
 });

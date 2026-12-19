@@ -97,4 +97,16 @@ describe('scoreRound', () => {
   it('handles a round where nobody answered', () => {
     expect(scoreRound(plain, [], ids)).toEqual({ groups: [], points: { a: 0, b: 0, c: 0, d: 0 } });
   });
+
+  it('on onlyListed prompts, scores unlisted answers 0 and leaves them out of N', () => {
+    const p = {
+      ...plain,
+      onlyListed: true,
+      aliases: [['Caleb Williams', 'caleb', 'williams'], ['DJ Moore']],
+    };
+    const r = scoreRound(p, answers('Caleb', 'williams', 'DJ Moore', 'my cousin'), ids);
+    // N = 3 listed answers, not 4.
+    expect(r.points).toEqual({ a: 58, b: 58, c: 158, d: 0 });
+    expect(r.groups.at(-1)).toMatchObject({ display: 'my cousin', points: 0, override: 'unlisted' });
+  });
 });

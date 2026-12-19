@@ -57,7 +57,8 @@ export interface AnswerGroup {
   basePoints: number;
   /** Points each player in the group earns. */
   points: number;
-  override: Override['kind'] | null;
+  /** An override's kind, or 'unlisted' for an answer not on an `onlyListed` prompt's list. */
+  override: Override['kind'] | 'unlisted' | null;
 }
 
 export interface RoundScore {
@@ -67,11 +68,12 @@ export interface RoundScore {
   points: Record<string, number>;
 }
 
-type ScoringPrompt = Pick<Prompt, 'aliases' | 'overrides' | 'multiplier'>;
+type ScoringPrompt = Pick<Prompt, 'aliases' | 'overrides' | 'multiplier'> & { onlyListed?: boolean };
 
 /**
- * Score one round. Players who left the answer blank (or typed only punctuation)
- * get 0 and don't count toward N, so they don't make anyone else's answer rarer.
+ * Score one round. Blank answers (or only punctuation) and, on `onlyListed` prompts,
+ * answers not on the list get 0 and don't count toward N, so they can't make anyone
+ * else's answer rarer.
  */
 export function scoreRound(prompt: ScoringPrompt, answers: RoundAnswer[], playerIds: string[]): RoundScore {
   const aliasOf = new Map<string, string>();
@@ -83,7 +85,8 @@ export function scoreRound(prompt: ScoringPrompt, answers: RoundAnswer[], player
   });
   const keyOf = (text: string) => {
     const n = normalize(text);
-    return n === '' ? null : (aliasOf.get(n) ?? `answer:${n}`);
+    if (n === '') return null;
+    return aliasOf.get(n) ?? (prompt.onlyListed ? `unlisted:${n}` : `answer:${n}`);
   };
 
   const overrides = new Map<string, Override>();
@@ -101,9 +104,19 @@ export function scoreRound(prompt: ScoringPrompt, answers: RoundAnswer[], player
     groups.set(key, g);
   }
 
-  const total = [...groups.values()].reduce((n, g) => n + g.playerIds.length, 0);
+  const isUnlisted = (key: string) => key.startsWith('unlisted:');
+  const total = [...groups.entries()].reduce((n, [k, g]) => (isUnlisted(k) ? n : n + g.playerIds.length), 0);
   const points: Record<string, number> = Object.fromEntries(playerIds.map((id) => [id, 0]));
   const scored: AnswerGroup[] = [...groups.entries()].map(([key, g]) => {
+    if (isUnlisted(key)) {
+      return {
+        display: g.display,
+        playerIds: g.playerIds,
+        basePoints: 0,
+        points: 0,
+        override: 'unlisted' as const,
+      };
+    }
     const basePoints = rarityPoints(total, g.playerIds.length);
     const o = overrides.get(key);
     let p = basePoints;
@@ -115,6 +128,12 @@ export function scoreRound(prompt: ScoringPrompt, answers: RoundAnswer[], player
     for (const id of g.playerIds) points[id] = p;
     return { display: g.display, playerIds: g.playerIds, basePoints, points: p, override: o?.kind ?? null };
   });
-  scored.sort((a, b) => b.playerIds.length - a.playerIds.length || a.display.localeCompare(b.display));
+  // Most common first; answers that weren't on the list go last.
+  scored.sort(
+    (a, b) =>
+      Number(a.override === 'unlisted') - Number(b.override === 'unlisted') ||
+      b.playerIds.length - a.playerIds.length ||
+      a.display.localeCompare(b.display),
+  );
   return { groups: scored, points };
 }

@@ -2,7 +2,8 @@ import type { GameView } from '@fgrillion/shared';
 
 /** Depth bars until the dig view exists (Phase 5). */
 export function Scoreboard({ view, highlight }: { view: GameView; highlight?: string }) {
-  const bottom = view.pointsToBottom ?? Math.max(1, ...view.players.map((p) => p.score));
+  // Full bar = reached the Ring of Fire.
+  const bottom = view.ringOfFireAt ?? Math.max(1, ...view.players.map((p) => p.score));
   return (
     <ol className="scoreboard">
       {view.players.map((p, i) => (

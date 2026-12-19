@@ -67,6 +67,8 @@ describe('a full game', () => {
     s = must(advance(s, 1000, load));
     expect(s).toMatchObject({ phase: 'question', roundIndex: 0, contentSource: 'example' });
     expect(s.round?.endsAt).toBe(1000 + 25_000);
+    // 3 players, 6 normal prompts + one x2: max = 8 * 100*log2(3) = 1268; 0.7 of that.
+    expect(s.ringOfFireAt).toBe(Math.round(0.7 * 8 * 100 * Math.log2(3)));
     expect(advance(s, 1000, load).ok).toBe(false); // must close first
 
     s = must(submitAnswer(s, 'id-Nick', 'Pepperoni', 2000));

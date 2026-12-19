@@ -7,7 +7,7 @@
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { contentHash, validateContent, type Content } from '@fgrillion/shared';
+import { contentHash, ringOfFireAt, validateContent, type Content } from '@fgrillion/shared';
 
 const DEFAULT_URL = 'https://fgrillion.mtimm2525.workers.dev';
 
@@ -66,17 +66,20 @@ const content = await load(opts.file);
 const sha256 = await contentHash(content);
 
 console.log(
-  `${opts.file}: valid, ${content.prompts.length} prompts, bottom at ${content.depth.pointsToBottom} points`,
+  `${opts.file}: valid, ${content.prompts.length} prompts, Ring of Fire at ${content.depth.ringOfFire} of max ` +
+    `(${[9, 12, 15].map((n) => `${ringOfFireAt(content, n)} pts with ${n} players`).join(', ')})`,
 );
 for (const [i, p] of content.prompts.entries()) {
   const extras = [
     `${p.timeLimitSec}s`,
     p.multiplier !== 1 && `x${p.multiplier}`,
-    `${p.aliases.length} alias groups`,
+    p.onlyListed ? `${p.aliases.length} valid answers` : `${p.aliases.length} alias groups`,
     `${p.overrides.length} overrides`,
   ].filter(Boolean);
   console.log(`  ${i + 1}. ${p.id} (${extras.join(', ')})${opts.show ? `\n     ${p.text}` : ''}`);
 }
+const open = content.prompts.filter((p) => !p.onlyListed).map((p) => p.id);
+if (open.length) console.log(`Note: any answer scores on ${open.join(', ')} (no onlyListed answer list).`);
 console.log(`Commitment (sha256): ${sha256}`);
 
 if (command === 'upload') {

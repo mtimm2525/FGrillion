@@ -98,7 +98,7 @@ Each phase ends with something runnable and a commit.
 
 ### Phase 2 — Content (code ✅, prompts: yours)
 - Write the prompts (aim for 7–10): FG-specific and open-ended, with a wide spread of plausible answers. Bad prompt: "Who's the oldest?" (one answer). Good prompt: "Name something someone in the FG has broken."
-- Content schema in `shared/` (zod): prompts, time limit, multipliers, alias groups, overrides, depth tuning.
+- Content schema in `shared/` (zod): prompts, time limit, multipliers, alias groups, `onlyListed` answer lists (unlisted answers score 0 and do not count, like the original), overrides, and `depth.ringOfFire` (a fraction of the max possible score, turned into points from the player count when the game starts). Real game: 7 objective prompts; everyone answers all of them; the Ring of Fire must at least appear on screen (final view), ideally reached by the top 2-3.
 - An upload script plus an admin endpoint. The room keeps only the validated content and its hash; `GET /api/rooms/:room/content` publicly shows the prompt count and hash (never the prompts), so anyone can check the commitment. Five wrong PINs lock uploads for 10 minutes.
 - **Done when:** the private file validates and uploads to a local room.
 

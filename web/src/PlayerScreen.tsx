@@ -111,11 +111,13 @@ function MyResult({ view, meId }: { view: GameView; meId: string }) {
         <>
           <h2>{group.display}</h2>
           <p className="dim">
-            {results.groups.length === 1 && group.count === 1
-              ? 'Nobody else answered, so it scores nothing.'
-              : group.count === 1
-                ? 'Only you said it!'
-                : `${group.count} people said it`}
+            {group.override === 'unlisted'
+              ? "That one isn't on the list, so it scores nothing."
+              : results.groups.length === 1 && group.count === 1
+                ? 'Nobody else answered, so it scores nothing.'
+                : group.count === 1
+                  ? 'Only you said it!'
+                  : `${group.count} people said it`}
           </p>
         </>
       ) : (

@@ -100,7 +100,11 @@ export function HostScreen({ room, view, send, error, clockOffset, leaveHost }: 
                   <span className="dim small"> {g.names.join(', ')}</span>
                   <span className="points">
                     +{g.points}
-                    {g.override && <span className="badge">{g.override}</span>}
+                    {g.override && (
+                      <span className="badge">
+                        {g.override === 'unlisted' ? 'not on the list' : g.override}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}

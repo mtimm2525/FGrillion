@@ -32,11 +32,24 @@ export const Prompt = z
     timeLimitSec: z.number().int().min(5).max(120).default(25),
     /** Whole-prompt multiplier, e.g. 2 for a finale. */
     multiplier: z.number().min(0).max(5).default(1),
-    /** Each group is answers that count as the same; the first entry is how it's displayed. */
-    aliases: z.array(z.array(answerText).min(2)).default([]),
+    /**
+     * Each group is spellings that count as the same answer; the first entry is how it's
+     * displayed. With `onlyListed`, these groups are the complete list of valid answers
+     * (a group can then be a single spelling).
+     */
+    aliases: z.array(z.array(answerText).min(1)).default([]),
+    /** Only answers in `aliases` score; anything else counts as invalid (0 points, not counted). */
+    onlyListed: z.boolean().default(false),
     overrides: z.array(Override).default([]),
   })
   .superRefine((p, ctx) => {
+    if (p.onlyListed && p.aliases.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['aliases'],
+        message: 'onlyListed needs at least one listed answer',
+      });
+    }
     const seen = new Map<string, number>();
     p.aliases.forEach((group, g) => {
       for (const a of group) {
@@ -69,10 +82,14 @@ export const Content = z
     prompts: z.array(Prompt).min(1).max(30),
     depth: z
       .object({
-        /** Total points that reach the bottom of the world (the Ring of Fire). */
-        pointsToBottom: z.number().int().min(100).max(100_000),
+        /**
+         * Where the Ring of Fire (layer 8) starts, as a fraction of the most points anyone
+         * could score. The game turns it into points when it starts, using the player
+         * count, so 9 or 15 players dig about equally far. ~0.7 lets the top few reach it.
+         */
+        ringOfFire: z.number().min(0.1).max(1).default(0.7),
       })
-      .default({ pointsToBottom: 2000 }),
+      .default({ ringOfFire: 0.7 }),
   })
   .superRefine((c, ctx) => {
     const ids = new Set<string>();
@@ -85,6 +102,16 @@ export const Content = z
 export type Content = z.infer<typeof Content>;
 /** What you write in a content file: defaults may be left out. */
 export type ContentInput = z.input<typeof Content>;
+
+/**
+ * Points needed to reach the Ring of Fire: `depth.ringOfFire` times the maximum possible
+ * total (a unique answer on every prompt, multipliers included).
+ */
+export function ringOfFireAt(content: Content, players: number): number {
+  const perUnique = 100 * Math.log2(Math.max(2, players));
+  const max = content.prompts.reduce((sum, p) => sum + perUnique * p.multiplier, 0);
+  return Math.max(1, Math.round(content.depth.ringOfFire * max));
+}
 
 /** Identity function that gives a content file type-checking and autocomplete. */
 export function defineContent(content: ContentInput): ContentInput {
