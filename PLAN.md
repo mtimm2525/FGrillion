@@ -44,10 +44,12 @@ Optional between rounds (stretch): the admin gets 20 seconds to merge two spelli
 For a prompt answered by `N` players, an answer given by `c` of them (after normalization and alias merging):
 
 ```
-points = round(100 · log2(N / c))
+points = round(100 · log2(N / c))          if c ≥ 2
+points = round(100 · log2(max(2, P)))      if c = 1   (P = players in the game)
 ```
 
-- Surprisal (−log p) adds up across prompts, so the running total works as a depth. With N = 12, a unique answer ≈ 358, an answer half the room gave ≈ 100, an answer everyone gave = 0.
+- Surprisal (−log p) adds up across prompts, so the running total works as a depth. With 12 players all answering, a unique answer ≈ 358, an answer half the room gave ≈ 100, an answer everyone gave = 0.
+- A unique answer always gets the game's maximum, even if few others answered (a solo test scores 100, not 0). Shared answers can't reach it, so rarer always scores more and the most common scores least.
 - A blank, invalid or timed-out answer scores 0.
 - **Overrides** (hardcoded in the content file, applied after frequency scoring): `fixed` (worth exactly X), `bonus`, `multiplier`, `invalid` (forced to 0), plus an optional per-prompt multiplier.
 - The engine is a **pure function** `(content, answers) → results` in `shared/`, fully unit-tested.

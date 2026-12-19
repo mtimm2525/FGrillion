@@ -184,11 +184,9 @@ function MyResult({ view, meId }: { view: GameView; meId: string }) {
           <p className="dim">
             {group.override === 'unlisted'
               ? "That one didn't count, so it scores nothing."
-              : results.groups.length === 1 && group.count === 1
-                ? 'Nobody else answered, so it scores nothing.'
-                : group.count === 1
-                  ? 'Only you said it!'
-                  : `${group.count} people said it`}
+              : group.count === 1
+                ? 'Only you said it! Top points.'
+                : `${group.count} people said it`}
           </p>
         </>
       ) : (

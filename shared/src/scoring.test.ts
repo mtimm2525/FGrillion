@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalize, rarityPoints, scoreRound } from './scoring.ts';
+import { normalize, rarityPoints, scoreRound, uniquePoints } from './scoring.ts';
 
 describe('rarityPoints', () => {
   it.each([
@@ -57,9 +57,9 @@ describe('scoreRound', () => {
     const r = scoreRound(plain, answers('Taco', 'tacos', 'Pizza', ''), ids);
     expect(r.groups.map((g) => [g.display, g.playerIds.length, g.points])).toEqual([
       ['Taco', 2, 58],
-      ['Pizza', 1, 158],
+      ['Pizza', 1, 200], // unique: 100*log2(4 players)
     ]);
-    expect(r.points).toEqual({ a: 58, b: 58, c: 158, d: 0 });
+    expect(r.points).toEqual({ a: 58, b: 58, c: 200, d: 0 });
   });
 
   it('merges alias groups and shows the first alias', () => {
@@ -91,7 +91,31 @@ describe('scoreRound', () => {
 
   it('applies the prompt multiplier last', () => {
     const r = scoreRound({ ...plain, multiplier: 2 }, answers('x', 'y'), ids);
-    expect(r.points.a).toBe(200);
+    expect(r.points.a).toBe(400); // unique (200) x2
+  });
+
+  it.each([
+    ['a solo test', ['me'], 100],
+    ['the only answer among 10 players', ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'], 332],
+  ])('gives a unique answer the most points: %s', (_, players, expected) => {
+    const r = scoreRound(plain, [{ playerId: players[0]!, text: 'something' }], players);
+    expect(r.points[players[0]!]).toBe(expected);
+    expect(uniquePoints(players.length)).toBe(expected);
+  });
+
+  it('ranks answers by rarity: unique > rarer > most common', () => {
+    const players = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const texts = ['x', 'x', 'x', 'y', 'y', 'z'];
+    const r = scoreRound(
+      plain,
+      texts.map((text, i) => ({ playerId: players[i]!, text })),
+      players,
+    );
+    const by = Object.fromEntries(r.groups.map((g) => [g.display, g.points]));
+    expect(by.z).toBeGreaterThan(by.y!);
+    expect(by.y).toBeGreaterThan(by.x!);
+    // Everyone agreeing scores 0.
+    expect(scoreRound(plain, answers('same', 'same'), ['a', 'b']).points).toEqual({ a: 0, b: 0 });
   });
 
   it('handles a round where nobody answered', () => {
@@ -105,8 +129,8 @@ describe('scoreRound', () => {
       aliases: [['Caleb Williams', 'caleb', 'williams'], ['DJ Moore']],
     };
     const r = scoreRound(p, answers('Caleb', 'williams', 'DJ Moore', 'my cousin'), ids);
-    // N = 3 listed answers, not 4.
-    expect(r.points).toEqual({ a: 58, b: 58, c: 158, d: 0 });
+    // N = 3 listed answers, not 4 (shared answers); unique is the 4-player max.
+    expect(r.points).toEqual({ a: 58, b: 58, c: 200, d: 0 });
     expect(r.groups.at(-1)).toMatchObject({ display: 'my cousin', points: 0, override: 'unlisted' });
   });
 });

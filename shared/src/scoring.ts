@@ -6,6 +6,8 @@ import type { Override, Prompt } from './content.ts';
  *
  *   points = round(100 * log2(total / count))
  *
+ * (scoreRound gives a unique answer `uniquePoints(players)` instead.)
+ *
  * A unique answer among 12 players is worth about 358; an answer everyone
  * gave is worth 0. Surprisal adds up across prompts, which is what makes the
  * running total work as a "depth".
@@ -18,6 +20,15 @@ export function rarityPoints(total: number, count: number): number {
     throw new RangeError(`need 1 <= count <= total, got count=${count}, total=${total}`);
   }
   return Math.round(100 * Math.log2(total / count));
+}
+
+/**
+ * What a unique answer is worth with this many players: 100·log2(players), at least 100
+ * (so a solo test still scores). It's the most one answer can earn, and the unit the Ring
+ * of Fire depth is measured in.
+ */
+export function uniquePoints(players: number): number {
+  return Math.round(100 * Math.log2(Math.max(2, players)));
 }
 
 /**
@@ -76,7 +87,8 @@ export interface RoundScore {
 type ScoringPrompt = Pick<Prompt, 'aliases' | 'overrides' | 'multiplier'> & { onlyListed?: boolean };
 
 /**
- * Score one round. Blank answers (or only punctuation) and, on `onlyListed` prompts,
+ * Score one round. A unique answer gets `uniquePoints(players)`; a shared one gets
+ * `rarityPoints(answers counted, how many gave it)`, so the most common scores least. Blank answers (or only punctuation) and, on `onlyListed` prompts,
  * answers not on the list get 0 and don't count toward N, so they can't make anyone
  * else's answer rarer.
  */
@@ -112,6 +124,7 @@ export function scoreRound(prompt: ScoringPrompt, answers: RoundAnswer[], player
   const isUnlisted = (key: string) => key.startsWith('unlisted:');
   const total = [...groups.entries()].reduce((n, [k, g]) => (isUnlisted(k) ? n : n + g.playerIds.length), 0);
   const points: Record<string, number> = Object.fromEntries(playerIds.map((id) => [id, 0]));
+  const uniqueMax = uniquePoints(playerIds.length);
   const scored: AnswerGroup[] = [...groups.entries()].map(([key, g]) => {
     if (isUnlisted(key)) {
       return {
@@ -122,7 +135,12 @@ export function scoreRound(prompt: ScoringPrompt, answers: RoundAnswer[], player
         override: 'unlisted' as const,
       };
     }
-    const basePoints = rarityPoints(total, g.playerIds.length);
+    // A unique answer is always worth the most anyone could get this round, even if few
+    // (or no) others answered; otherwise rarity among everyone who gave a counted answer.
+    const basePoints =
+      g.playerIds.length === 1
+        ? Math.max(uniqueMax, rarityPoints(total, 1))
+        : rarityPoints(total, g.playerIds.length);
     const o = overrides.get(key);
     let p = basePoints;
     if (o?.kind === 'fixed') p = o.points;
